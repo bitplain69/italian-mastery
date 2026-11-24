@@ -1,5 +1,6 @@
 // Server-only transport. Import solely from Next route handlers.
 import { isObject } from "./event-format";
+import {tutorProvider} from "./tutor-provider";
 
 export class ApiIssue extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -15,7 +16,7 @@ export function cloudConfig() {
   return {base,key};
 }
 export function tutorEnabled() {
-  return Boolean(cloudConfig() && process.env.OPENAI_API_KEY?.trim() && process.env.TUTOR_ALLOWED_EMAILS?.trim());
+  return Boolean(cloudConfig() && tutorProvider() && process.env.TUTOR_ALLOWED_EMAILS?.trim());
 }
 export function tutorAllowed(email: string) {
   return Boolean(email && process.env.TUTOR_ALLOWED_EMAILS?.split(",").some(s=>s.trim().toLowerCase()===email.toLowerCase()));

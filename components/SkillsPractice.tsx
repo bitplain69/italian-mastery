@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { matches, type Item } from "../data/skills";
+import {writingFeedback} from "../lib/built-in-tutor";
+import {languageLabel,useLearningLanguage} from "./LearningLanguage";
 import type { PageProps as Props } from "../lib/types";
 export function newest({ records }: Props, kind: string, key: string) {
   return [...records].reverse().find((r) => r.kind === kind && r.key === key)
@@ -59,7 +61,7 @@ export function Answer({
     </form>
   );
 }
-export function AudioControl({ text }: { text: string }) {
+export function AudioControl({ text, onPlay }: { text: string; onPlay?:()=>void }) {
   const [rate, setRate] = useState(0.85);
   const [message, setMessage] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -85,6 +87,7 @@ export function AudioControl({ text }: { text: string }) {
     utter.lang = "it-IT";
     if (voice) utter.voice = voice;
     utter.rate = rate;
+    utter.onstart = () => onPlay?.();
     utter.onend = () => setPlaying(false);
     utter.onerror = () => {
       setPlaying(false);
@@ -200,6 +203,8 @@ export function Draft({
   criteria: string;
   speak?: boolean;
 }) {
+  const lang=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(lang,en,bn,it);
   const data = newest(p, "draft", id);
   const stored = typeof data?.text === "string" ? data.text : "";
   const [pending, setPending] = useState<string | null>(null);
@@ -240,6 +245,7 @@ export function Draft({
   const [revealed, reveal] = useState(false);
   const prior = newest(p, "reflection", id);
   const rated = prior?.answer === value;
+  const suggestions=revealed&&skill==="Writing"?writingFeedback(value,lang):[];
   const edit = (s: string) => {
     setPending(s);
     dirty.current = s;
@@ -281,6 +287,15 @@ export function Draft({
             <strong>{model}</strong>
           </p>
           <p>{criteria}</p>
+          {revealed&&skill==="Writing"&&<div className="stack">
+            <h4>{label('Writing checks','লেখার ভুল যাচাই','Controlli di scrittura')}</h4>
+            {suggestions.length?suggestions.map(suggestion=><div className="stack" key={suggestion.from}>
+              <p lang="it"><s>{suggestion.from}</s> · <strong>{suggestion.model}</strong></p>
+              <p className="tutor-text">{suggestion.reason}</p>
+            </div>):<p>{label('These built-in checks found no matching pattern. Compare the meaning and verb forms with the model.',
+              'অন্তর্নির্মিত যাচাইয়ে পরিচিত কোনো ভুল ধরা পড়েনি। নমুনার সঙ্গে অর্থ ও ক্রিয়ার রূপ মেলাও।',
+              'I controlli integrati non hanno rilevato gli errori coperti. Confronta significato e verbi con il modello.')}</p>}
+          </div>}
           <p className="muted">
             Self-assessment · Different wording can be valid.
           </p>

@@ -5,21 +5,32 @@ import {
   academic,
   academicDrills,
   followUps,
-  levels,
   readings,
   writingModels,
 } from "../data/skills";
 import { Draft, AudioControl, Answer } from "./SkillsPractice";
 import type { PageProps as Props } from "../lib/types";
 import Exam from "./SkillsExam";
+import ListeningStudio from "./ListeningStudio";
+import ExplainThis from "./ExplainThis";
+import {Guidance,languageLabel,useLearningLanguage} from "./LearningLanguage";
+import {readingPacks,schoolBangla} from "../data/workshops";
+import {schoolGuidance} from "../lib/built-in-tutor";
 function Speaking(p: Props) {
+  const lang=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(lang,en,bn,it);
+  const [studio,setStudio]=useState(false);
   const [i, set] = useState(0);
   const [show, toggle] = useState(false);
   const [turn, setTurn] = useState(0);
   const [name, role, ...opening] = dialogs[i];
   const [line, en, prompt, model] = turn === 0 ? opening : followUps[i];
-  return (
-    <section className="panel stack">
+  return (<div className="stack">
+    <div className="row">
+      <button type="button" className="secondary" aria-pressed={!studio} onClick={()=>setStudio(false)}>{label('Role-play','ভূমিকায় কথা বলো','Dialoghi')}</button>
+      <button type="button" className="secondary" aria-pressed={studio} onClick={()=>setStudio(true)}>{label('Listening studio','শোনার অনুশীলন','Laboratorio di ascolto')}</button>
+    </div>
+    {studio?<ListeningStudio {...p}/>:<section className="panel stack">
       <label>
         Scenario{" "}
         <select
@@ -65,16 +76,19 @@ function Speaking(p: Props) {
       >
         {turn === 0 ? "Continue the dialogue" : "Return to opening exchange"}
       </button>
-    </section>
-  );
+    </section>}
+  </div>);
 }
 function School(p: Props) {
+  const lang=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(lang,en,bn,it);
   const subjects = Array.from(new Set(academic.map((q) => q[0])));
   const [i, set] = useState(0);
   const [subject, setSub] = useState<string>("Literature");
   const [help, setHelp] = useState(false);
   const [, word, passage, question, english, simple, expect, model] =
     academic[i];
+  const questionId = subject + "/" + word;
   return (
     <section className="panel stack">
       <div className="row">
@@ -117,21 +131,23 @@ function School(p: Props) {
       <p lang="it">{passage}</p>
       <h2 lang="it">{question}</h2>
       <button className="secondary" onClick={() => setHelp(!help)}>
-        {help ? "Hide explanation" : "Decode the question"}
+        {help?label("Hide explanation","ব্যাখ্যা লুকাও","Nascondi la spiegazione"):label("Decode the question","প্রশ্নটি বুঝো","Capisci la domanda")}
       </button>
       {help && (
         <div className="stack">
-          <strong>{english}</strong>
-          <p lang="it">{simple}</p>
+          <Guidance en={english} bn={schoolBangla[i]} it={simple}/>
+          <Guidance en={schoolGuidance(word).en} bn={schoolGuidance(word).bn} it={schoolGuidance(word).it}/>
+          {lang!=='it'&&<p lang="it">{simple}</p>}
           <p>
             <b>{word}</b> · {expect}
           </p>
         </div>
       )}
+      <ExplainThis key={"explanation/" + questionId} source={{kind:"school",index:i}}/>
       <details>
         <summary>Practice a phrase for your answer</summary>
         <Answer
-          key={i}
+          key={"phrase/" + questionId}
           item={{
             skill: "School Italian",
             prompt: academicDrills[i][0],
@@ -152,58 +168,53 @@ function School(p: Props) {
       <Draft
         p={p}
         id={"school-" + i}
-        key={i}
+        key={"draft/" + questionId}
         skill="School Italian"
-        prompt="Answer the teacher in simple Italian."
+        prompt={label("Answer the teacher in simple Italian.","সহজ ইতালীয় ভাষায় শিক্ষককে উত্তর দাও।","Rispondi in italiano semplice.")}
         model={model}
         criteria={expect}
       />
     </section>
   );
 }
-function Reading(p: Props) {
-  const [i, set] = useState(0);
-  const [level, title, passage, prompt, answers, explanation, task] =
-    readings[i];
-  return (
-    <section className="panel stack">
-      <label>
-        Text level{" "}
-        <select value={i} onChange={(e) => set(+e.target.value)}>
-          {levels.map((l, i) => (
-            <option value={i} key={l}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="eyebrow">{level} · Reading workshop</p>
-      <h2>{title}</h2>
-      <p lang="it">{passage}</p>
-      <Answer
-        key={title}
-        item={{ skill: "Reading", prompt, answers: [...answers], explanation }}
-        onCheck={(answer, correct) =>
-          p.save("attempt", "reading-" + i, {
-            skill: "Reading",
-            correct,
-            prompt,
-            answer,
-            expected: answers[0],
-          })
-        }
-      />
-      <Draft
-        key={i}
-        p={p}
-        id={"writing-" + i}
-        skill="Writing"
-        prompt={task}
-        model={writingModels[i]}
-        criteria="Compare your message with the task. Check that each requested detail is present, that the verbs agree with the subject, and that the sequence is clear."
-      />
-    </section>
-  );
+function Reading(p:Props) {
+  const lang=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(lang,en,bn,it);
+  const [i,set]=useState(0);
+  const pack=i>=readings.length?readingPacks[i-readings.length]:undefined;
+  const [level,title,passage,prompt,answers,explanation,task]=readings[i]??readings[0];
+  const [revision,chooseRevision]=useState(0);
+  const active=pack?.questions[revision];
+  return <section className="panel stack">
+    <label>{label('Choose a reading','পাঠ বেছে নাও','Scegli una lettura')}{' '}
+      <select value={i} onChange={e=>{set(Number(e.target.value));chooseRevision(0);}}>
+        {readings.map(([level,title],index)=><option value={index} key={title}>{level} · {title}</option>)}
+        {readingPacks.map((item,index)=><option value={readings.length+index} key={item.id}>{item.level} · {item.title}</option>)}
+      </select>
+    </label>
+    <h2>{pack?.title??title}</h2><span className="chip">{pack?.level??level}</span>
+    <p lang="it">{pack?.text??passage}</p>
+    {pack&&<>
+      <details><summary>{label('Vocabulary help','শব্দের সাহায্য','Aiuto con il lessico')}</summary>
+        <ul>{pack.glossary.map(([it,en,bn])=><li key={it}><b lang="it">{it}</b><Guidance en={en} bn={bn}/></li>)}</ul>
+      </details>
+      {lang!=='it'&&<details><summary>{label('Translation check','অনুবাদ মিলিয়ে দেখো','Controlla la traduzione')}</summary>
+        <p>{label('Try translating the first sentence before looking at the full translation.','পুরো অনুবাদ দেখার আগে প্রথম বাক্যটির অনুবাদ নিজে করো।','Traduci la prima frase prima di controllare.')}</p>
+        <Guidance en={pack.en} bn={pack.bn}/>
+      </details>}
+      <div className="row">{pack.questions.map((_,index)=><button type="button" className="secondary" key={index}
+        aria-pressed={revision===index} onClick={()=>chooseRevision(index)}>{label('Question','প্রশ্ন','Domanda')} {index+1}</button>)}</div>
+    </>}
+    <Answer key={i+':'+revision} item={{skill:"Reading",prompt:active?label(active.prompt,active.bn,active.prompt):prompt,
+      answers:active?.answers??[...answers],explanation:active?.explanation??explanation}}
+      onCheck={(answer,correct)=>p.save("attempt",pack?'reading/'+pack.id+'/'+revision:"reading-"+i,{
+        skill:"Reading",correct,prompt:active?.prompt??prompt,answer,expected:active?.answers[0]??answers[0],
+      })}/>
+    <Draft key={i} p={p} id={pack?'writing/'+pack.id:"writing-"+i} skill="Writing"
+      prompt={pack?label(pack.task,pack.taskBn,pack.task):task} model={pack?.model??writingModels[i]}
+      criteria={label('Check the content, verb forms, and sentence order. Compare with the model.',
+        'কী লিখেছ, ক্রিয়ার রূপ ও বাক্যের ক্রম যাচাই করো। নমুনার সঙ্গে মেলাও।','Controlla contenuto, forme verbali e ordine delle frasi.')}/>
+  </section>;
 }
 export default function Skills(p: Props) {
   switch (p.page) {

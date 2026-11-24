@@ -26,10 +26,10 @@ it.each(levels)(
     expect(shuffle(items)).toHaveLength(items.length);
   },
 );
-it("contains all eleven requested role-play settings and twelve academic command families", () => {
+it("contains all eleven requested role-play settings and sixteen academic command families", () => {
   expect(new Set(dialogs.map((d) => d[0])).size).toBe(11);
-  expect(new Set(academic.map((q) => q[1])).size).toBe(12);
-  expect(new Set(academic.map((q) => q[0])).size).toBe(4);
+  expect(new Set(academic.map((q) => q[1])).size).toBe(16);
+  expect(new Set(academic.map((q) => q[0])).size).toBe(5);
 });
 
 import {

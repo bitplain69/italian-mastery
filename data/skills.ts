@@ -1,3 +1,4 @@
+import {extraAcademic,extraAcademicDrills} from './workshops';
 export type Item = {
   skill: string;
   prompt: string;
@@ -458,6 +459,7 @@ export const academic = [
     "Distinguish the literal action from its deeper meaning.",
     "Il viaggio rappresenta anche un cambiamento interiore.",
   ],
+  ...extraAcademic,
 ] as const;
 export const readings = [
   [
@@ -642,6 +644,7 @@ export const academicDrills = [
     ["anche"],
     "Anche adds the symbolic meaning to the literal one.",
   ],
+  ...extraAcademicDrills,
 ] as const;
 
 export const writingModels = [
