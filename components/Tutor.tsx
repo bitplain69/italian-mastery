@@ -1,78 +1,162 @@
 "use client";
+
 import {useEffect,useRef,useState} from "react";
+import {GraduationCap,MessageSquare,Send} from "lucide-react";
 import {appRequest} from "../lib/store";
 import {isTutorReply,tutorModes,type TutorMode} from "../lib/tutor-format";
+import {explain,tutorAnswer,type BuiltReply,type ExplainRef} from "../lib/built-in-tutor";
+import {adaptiveProfile,exerciseFor} from "../lib/course-practice";
+import {lessons} from "../data/course";
+import {matches} from "../lib/review";
 import type {PageProps} from "../lib/types";
+import {languageLabel,useLearningLanguage} from "./LearningLanguage";
 
-type Availability="loading"|"unconfigured"|"signedout"|"restricted"|"ready"|"offline";
-const helpers:Record<TutorMode,string>={
-  Explain:"What is the difference between sono and ho?",
+const examples:Record<TutorMode,string>={
+  Explain:"Why do we say sono andato instead of ho andato?",
   Translate:"What does «Ho bisogno di aiuto» mean, word by word?",
-  Conversation:"Let's order a coffee at a bar. You are the barista.",
-  "Strict teacher":"Test me on the present tense of essere. Wait for my answer.",
-  "Writing correction":"I wrote «Io vado al scuola». Can you explain the correction?",
-  "School question":"What is my teacher asking when they say «Illustra il ruolo di Virgilio»?",
-  "Guided practice":"Help me build one sentence about my morning routine."
+  Conversation:"Coffee shop",
+  "Strict teacher":"Test me on essere in the presente.",
+  "Writing correction":"Io vado al scuola.",
+  "School question":"What does «Esplicita il significato allegorico della selva» ask me to do?",
+  "Guided practice":"Help me with lesson 7.",
 };
-const statusText:Partial<Record<Availability,string>>={
-  loading:"Checking tutor availability…",
-  unconfigured:"The AI tutor has not been connected. You can study with the built-in lessons and practice activities now.",
-  signedout:"Sign in through Settings to use the AI tutor on this site.",
-  restricted:"This account has not been enabled for the AI tutor. The site owner manages tutor access.",
-  offline:"The tutor could not connect. You can keep studying the built-in lessons."
-};
+
 export default function Tutor({records,save}:PageProps){
-  const [state,setState]=useState<Availability>("loading");
-  const [mode,setMode]=useState<TutorMode>("Explain");
-  const [input,setInput]=useState("");
+  const language=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
+  const [provider,setProvider]=useState('');
+  const [engine,setEngine]=useState<'built-in'|'ai'>('built-in');
+  const [mode,setMode]=useState<TutorMode>('Explain');
+  const [input,setInput]=useState('');
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  const [check,setCheck]=useState(0);
-  const [includeContext,setIncludeContext]=useState(true);
+  const [status,setStatus]=useState('');
+  const [share,setShare]=useState(false);
+  const [shareContext,setShareContext]=useState(false);
+  const [built,setBuilt]=useState<BuiltReply>();
+  const [thread,setThread]=useState(()=>crypto.randomUUID());
   const lock=useRef(false);
-  const learner=records.filter(e=>e.kind==="placement").at(-1);
-  const notes=records.filter(e=>e.kind==="tutor"&&typeof e.data.prompt==="string"&&isTutorReply(e.data.reply));
+  const end=useRef<HTMLDivElement>(null);
+  const notes=records.filter(e=>e.kind==='tutor'&&typeof e.data.prompt==='string'&&isTutorReply(e.data.reply));
+  const current=notes.filter(event=>event.data.thread===thread);
+  const visible=current.slice(-10);
+  const older=notes.filter(event=>event.data.thread!==thread).slice(-6);
+  const profile=adaptiveProfile(records);
+  const weak=[...profile.topics].filter(item=>item.errors>0&&item.item&&exerciseFor(item.item)).sort((a,b)=>b.errors-a.errors).slice(0,4);
+  const missed=records.filter(event=>event.kind==='attempt'&&event.data.correct===false).slice(-3);
+  const courseSeen=records.filter(e=>e.kind==='lesson'||e.kind==='course-round').slice(-1)[0];
+  const courseLesson=courseSeen?lessons[Number(courseSeen.key)-1]:undefined;
   useEffect(()=>{
     let active=true;
-    fetch("/api/tutor",{cache:"no-store",signal:AbortSignal.timeout(12000)}).then(async r=>{
-      if(r.status===401)return "signedout" as const;
-      if(!r.ok)return "offline" as const;
-      const {state}=await r.json();return ["ready","restricted","unconfigured"].includes(state)?state as Availability:"offline";
-    }).then(s=>{if(active)setState(s);}).catch(()=>{if(active)setState("offline");});
-    return()=>{active=false;};
-  },[check]);
-  async function send(){
-    if(lock.current||state!=="ready"||!input.trim())return;
-    lock.current=true;setBusy(true);setError("");
-    const prompt=input.trim();
-    try{
-      const conversation=notes.filter(e=>e.key===mode).slice(-3).flatMap(e=>isTutorReply(e.data.reply)?["Learner: "+e.data.prompt,"Tutor: "+e.data.reply.feedback+" "+e.data.reply.nextQuestion]:[]);
-      const context=includeContext?{level:learner?.data.level,lessons:records.filter(e=>e.kind==="lesson").slice(-4).map(e=>"Completed day "+e.key),
-        mistakes:records.filter(e=>e.kind==="attempt"&&e.data.correct===false).slice(-5).map(e=>String(e.data.prompt)+" | wrote "+String(e.data.answer)+" | model "+String(e.data.expected)),conversation}:{};
-      const response=await appRequest("/api/tutor",{mode,prompt,context});
-      if(!isTutorReply(response.reply))throw Error("The response could not be checked. Try your question again.");
-      save("tutor",mode,{prompt,reply:response.reply});setInput("");
-    }catch(e){setError(e instanceof Error?e.message:"The tutor could not respond. Your question is still here.");}
-    finally{lock.current=false;setBusy(false);}
+    appRequest('/api/tutor').then(response=>{
+      if(active&&response.state==='ready'&&typeof response.provider==='string')setProvider(response.provider);
+    }).catch(()=>{ /* Built-in explanations require no provider. */ });
+    return ()=>{active=false;};
+  },[]);
+  function log(prompt:string,result:BuiltReply,source:string){
+    save('tutor',mode,{prompt,reply:result,source,thread});
   }
-  return <div className="stack">
-    <section className="panel stack"><div><p className="eyebrow">One-to-one practice</p><h2>Your Italian tutor</h2></div>
-      {state!=="ready"?<><p role="status">{statusText[state]}</p><div className="row">
-        {state==="signedout"&&<a className="btn" href="#settings">Open Settings</a>}
-        <a className="secondary" href="#path">Explore lessons</a>{state==="offline"&&<button className="secondary" onClick={()=>setCheck(c=>c+1)}>Try again</button>}</div></>:
-        <form className="stack" onSubmit={e=>{e.preventDefault();void send();}}>
-          <label className="field">Practice mode<select value={mode} disabled={busy} onChange={e=>setMode(e.target.value as TutorMode)}>{tutorModes.map(m=><option key={m}>{m}</option>)}</select></label>
-          <label className="field">Your question or answer<textarea rows={4} required maxLength={2000} disabled={busy} value={input} onChange={e=>setInput(e.target.value)} placeholder={helpers[mode]}/></label>
-          <label><input type="checkbox" checked={includeContext} onChange={e=>setIncludeContext(e.target.checked)}/> Include recent lessons, mistakes and this mode’s conversation</label>
-          <p className="muted">Sending a question shares it and the selected context with the configured AI provider. Feedback is saved in your notebook.</p>
-          <div className="row"><button className="btn" disabled={busy||!input.trim()}>{busy?"Waiting for feedback…":"Ask tutor"}</button>
-            <button type="button" className="secondary" disabled={busy} onClick={()=>setInput(helpers[mode])}>Use example question</button></div>
-          {error&&<p role="alert">{error}</p>}</form>}
+  async function send(){
+    const prompt=input.trim();
+    if(lock.current||!prompt||(engine==='ai'&&!share))return;
+    setStatus('');
+    if(engine==='built-in'){
+      const result=tutorAnswer(prompt,mode,language,built);
+      if(built?.quiz&&built.ref?.kind==='practice'){
+        const exercise=exerciseFor(built.ref.id);
+        if(exercise&&exercise.skill!=='Speaking'){
+          save('attempt','tutor/'+thread+'/'+crypto.randomUUID(),{
+            item:exercise.id,skill:exercise.skill,prompt:built.quiz.prompt,answer:prompt,
+            expected:built.quiz.answers.join(' / '),correct:matches(prompt,built.quiz.answers),
+          });
+        }
+      }
+      setBuilt(result);log(prompt,result,'Built-in tutor');setInput('');
+      requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
+      return;
+    }
+    lock.current=true;setBusy(true);
+    try{
+      const conversation=current.filter(e=>e.data.source===provider).slice(-4).flatMap(e=>
+        isTutorReply(e.data.reply)?['Learner: '+e.data.prompt,'Tutor: '+e.data.reply.feedback+' '+e.data.reply.nextQuestion]:[]);
+      const context={conversation,...(shareContext?{
+        currentLesson:courseLesson?'Day '+courseLesson.day+' · '+courseLesson.title:'',
+        mistakes:missed.map(e=>String(e.data.prompt)+' | attempt '+String(e.data.answer)+' | model '+String(e.data.expected)),
+      }:{})};
+      const response=await appRequest('/api/tutor',{mode,language,prompt,context});
+      if(!isTutorReply(response.reply))throw Error('The AI response could not be checked.');
+      log(prompt,response.reply,typeof response.provider==='string'?response.provider:provider);
+      setInput('');requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
+    }catch{
+      const fallback=tutorAnswer(prompt,mode,language,built);
+      setBuilt(fallback);log(prompt,fallback,'Built-in tutor');
+      setInput(fallback.uncertain?prompt:'');setEngine('built-in');
+      setStatus(label('The AI service is unavailable. The built-in tutor answered where it could.','এআই সেবা এখন পাওয়া যাচ্ছে না। সম্ভব হলে অন্তর্নির্মিত শিক্ষক উত্তর দিয়েছে।','Il servizio IA non è disponibile. Il tutor integrato ha risposto dove possibile.'));
+    }finally{lock.current=false;setBusy(false);}
+  }
+  function practise(id:string){
+    const source:ExplainRef={kind:'practice',id};
+    const answer=explain(source,'quiz',language);
+    setBuilt(answer);
+    log(label('Practise a weak topic','দুর্বল বিষয়ের অনুশীলন','Ripassa un argomento'),answer,'Built-in tutor');
+  }
+  return <div className="tutor-layout">
+    <section className="panel stack tutor-chat">
+      <div className="row"><div className="tutor-avatar"><MessageSquare size={20}/></div><div>
+        <h2>{label('Italian tutor','ইতালীয় ভাষার শিক্ষক','Tutor di italiano')}</h2>
+        <p className="muted">{engine==='built-in'?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider}</p>
+      </div></div>
+      <div className="row">
+        <button type="button" className="secondary" disabled={busy} onClick={()=>{setThread(crypto.randomUUID());setBuilt(undefined);setStatus('');}}>{label('New conversation','নতুন কথোপকথন','Nuova conversazione')}</button>
+        {provider&&<label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>setEngine(e.target.value as 'built-in'|'ai')}>
+          <option value="built-in">{label('Built-in tutor','অন্তর্নির্মিত শিক্ষক','Tutor integrato')}</option><option value="ai">AI · {provider}</option></select></label>}
+      </div>
+      <div className="tutor-messages stack" aria-live="polite">
+        {!visible.length&&<p>{label('Ask about an Italian word, a lesson, or a grammar rule. Try “Test me on essere” to practise.',
+          'ইতালীয় শব্দ, পাঠ বা ব্যাকরণের নিয়ম নিয়ে প্রশ্ন করো। অনুশীলনের জন্য “Test me on essere” চেষ্টা করো।',
+          'Chiedi il significato di una parola o ripassa una regola. Prova «Test me on essere».')}</p>}
+        {visible.map(event=>{
+          if(!isTutorReply(event.data.reply))return null;
+          const result=event.data.reply;
+          return <article key={event.id} className="stack tutor-turn">
+            <p className="tutor-user">{String(event.data.prompt)}</p>
+            <div className="tutor-reply tutor-text stack"><small>{typeof event.data.source==='string'?event.data.source:'Saved tutor reply'}</small>
+              <p>{result.feedback}</p>{result.example&&<p>{result.example}</p>}{result.nextQuestion&&<strong>{result.nextQuestion}</strong>}
+            </div>
+          </article>;
+        })}
+        <div ref={end}/>
+      </div>
+      {older.length>0&&<details>
+        <summary>{label('Recent saved conversations','সম্প্রতি সংরক্ষিত কথা','Conversazioni salvate')}</summary>
+        <div className="stack">{older.map(event=><p key={event.id}><strong>{String(event.data.prompt)}</strong>{isTutorReply(event.data.reply)&&<> · {event.data.reply.feedback}</>}</p>)}</div>
+      </details>}
+      <form className="stack" onSubmit={e=>{e.preventDefault();void send();}}>
+        <label className="field">{label('Practice mode','অনুশীলনের ধরন','Tipo di pratica')}<select value={mode} disabled={busy} onChange={e=>{setMode(e.target.value as TutorMode);setBuilt(undefined);}}>
+          {tutorModes.map(value=><option key={value}>{value}</option>)}</select></label>
+        <label className="field">{label('Your question or answer','তোমার প্রশ্ন বা উত্তর','La tua domanda o risposta')}
+          <textarea rows={3} required maxLength={2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
+        {engine==='ai'&&<div className="stack">
+          <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Send my prompt and this AI conversation to','আমার প্রশ্ন ও এই এআই কথোপকথন পাঠাও','Invia domanda e conversazione a')} {provider}</label>
+          <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>
+        </div>}
+        <div className="row">
+          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&!share)}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={()=>setInput(examples[mode])}>{label('Use example question','উদাহরণ প্রশ্ন নাও','Usa una domanda di esempio')}</button>
+        </div>
+        {status&&<p role="status">{status}</p>}
+      </form>
     </section>
-    {notes.length>0&&<section className="panel stack"><h2>Recent tutor feedback</h2>{notes.slice(-8).reverse().map(e=>{
-      if(!isTutorReply(e.data.reply))return null;
-      const r=e.data.reply;return <article key={e.id} className="stack"><p className="eyebrow">{e.key}</p><h3>{String(e.data.prompt)}</h3>
-        <p style={{whiteSpace:"pre-wrap"}}>{r.feedback}</p>{r.example&&<p>{r.example}</p>}{r.nextQuestion&&<strong>{r.nextQuestion}</strong>}{r.uncertain&&<span className="muted">The tutor flagged uncertainty about this feedback.</span>}</article>;
-    })}</section>}
+    <aside className="panel stack tutor-weak">
+      <h3 className="row"><GraduationCap size={20}/> {label('Practise your weak spots','যেখানে ভুল হচ্ছে','Ripassa i punti deboli')}</h3>
+      {weak.length?weak.map(item=>{
+        const question=exerciseFor(item.item!);
+        return <div className="stack" key={item.skill+item.topic}>
+          <p>{question?.prompt??(item.topic.startsWith('word:')?item.topic.slice(5):item.skill+' · '+item.topic.replace('lesson:','Day '))}</p>
+          <button type="button" className="secondary" disabled={busy} onClick={()=>{setEngine('built-in');practise(item.item!);}}>{label('Practise this','এটা অনুশীলন করো','Fai pratica')}</button>
+        </div>;
+      }):<p className="muted">{label('Missed vocabulary, verb and grammar topics appear here after practice.',
+        'অনুশীলনের পর ভুল শব্দ, ক্রিয়া ও ব্যাকরণের বিষয় এখানে দেখা যাবে।','Dopo la pratica qui trovi gli argomenti da ripassare.')}</p>}
+      {courseLesson&&<a href={'/?day='+courseLesson.day+'#path'}>{label('Open recent lesson','সাম্প্রতিক পাঠ খোলো','Apri la lezione recente')} · {courseLesson.day}</a>}
+    </aside>
   </div>;
 }

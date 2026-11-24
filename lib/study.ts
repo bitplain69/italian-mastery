@@ -1,6 +1,8 @@
 import type { StudyEvent } from './types';
+import {isLearningLanguage,type LearningLanguage} from './learning-language';
 
 export type Preferences = {
+  language: LearningLanguage;
   theme: 'light' | 'dark' | 'system';
   start: string;
   end: string;
@@ -9,7 +11,7 @@ export type Preferences = {
   break: number;
 };
 
-const defaults: Preferences = { theme: 'light', start: '08:00', end: '15:00', budget: 120, focus: 25, break: 5 };
+const defaults: Preferences = { language:'en', theme: 'light', start: '08:00', end: '15:00', budget: 120, focus: 25, break: 5 };
 
 export function timeMinutes(text: string): number {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return NaN;
@@ -22,6 +24,7 @@ export function preferences(records: StudyEvent[]): Preferences {
   for (const {kind, key, data} of records) {
     if (kind !== 'setting') continue;
     const value = data.value;
+    if (key === 'language' && isLearningLanguage(value)) out.language=value;
     if (key === 'theme' && (value === 'light' || value === 'dark' || value === 'system')) out.theme = value;
     if ((key === 'start' || key === 'end') && typeof value === 'string' && Number.isFinite(timeMinutes(value))) out[key] = value;
     if (typeof value !== 'number' || !Number.isInteger(value)) continue;

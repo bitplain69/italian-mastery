@@ -184,6 +184,21 @@ describe("tutor route with a controlled AI transport",()=>{
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/verifiable/);
   });
+  it("requires explicit Workers AI configuration and fails safely at quota",async()=>{
+    vi.stubEnv("TUTOR_PROVIDER","workers-ai");
+    vi.stubEnv("WORKERS_AI_ACCOUNT_ID","a".repeat(32));
+    vi.stubEnv("WORKERS_AI_API_TOKEN","mock-provider-token");
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({},429));
+    const res=await tutor.POST(request("tutor",{...body,language:"both"}));
+    expect(res.status).toBe(429);
+    const [url,options]=upstream.mock.calls[2];
+    expect(String(url)).toMatch(/^https:\/\/api.cloudflare.com\/client\/v4\//);
+    expect(options?.redirect).toBe("error");
+    const sent=JSON.parse(String(options?.body));
+    expect(sent.model).toBe("@cf/google/gemma-4-26b-a4b-it");
+    expect(sent.messages[1].content).toContain('"language":"both"');
+    expect(await res.text()).not.toContain("mock-provider-token");
+  });
   it("returns the validated tutor output with no fabricated performance points",async()=>{
     const result={feedback:"Aspetto can mean “I wait” or “appearance”, depending on context.",example:"Aspetto il treno.",nextQuestion:"Which use fits the example?",uncertain:false};
     upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({
@@ -191,6 +206,6 @@ describe("tutor route with a controlled AI transport",()=>{
     }));
     const res=await tutor.POST(request("tutor",body));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({reply:result});
+    expect(await res.json()).toEqual({reply:result,provider:"OpenAI"});
   });
 });

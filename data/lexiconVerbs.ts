@@ -1,3 +1,7 @@
+import {regularVerbEntries} from './verbExpansion';
+import {conjugate as formOf, tenses, type Tense} from './verbTenses';
+import {verbBangla} from './verbBangla';
+
 // Each row supplies the six present forms, past participle, auxiliary, and both
 // productive tense stems explicitly. No stems are guessed from an infinitive.
 const source = `
@@ -116,36 +120,105 @@ rifiutare|refuse;reject|R|A|rifiutato|rifiutav|rifiuter|rifiuto rifiuti rifiuta 
 migliorare|improve|R|A|migliorato|migliorav|migliorer|miglioro migliori migliora miglioriamo migliorate migliorano|Miglioro la pronuncia.|I improve my pronunciation.|I improve / the / pronunciation
 `.trim();
 
+const added = `
+svegliarsi|wake up|R|E|svegliato|svegliav|sveglier|sveglio svegli sveglia svegliamo svegliate svegliano|Mi sveglio alle sette.|I wake up at seven.|myself / I wake / at / seven
+alzarsi|get up|R|E|alzato|alzav|alzer|alzo alzi alza alziamo alzate alzano|Mi alzo presto.|I get up early.|myself / I get up / early
+lavarsi|wash oneself|R|E|lavato|lavav|laver|lavo lavi lava laviamo lavate lavano|Mi lavo la mattina.|I wash in the morning.|myself / I wash / the / morning
+prepararsi|get ready|R|E|preparato|preparav|preparer|preparo prepari prepara prepariamo preparate preparano|Mi preparo per la scuola.|I get ready for school.|myself / I prepare / for / the / school
+riposarsi|rest|R|E|riposato|riposav|riposer|riposo riposi riposa riposiamo riposate riposano|Mi riposo dopo pranzo.|I rest after lunch.|myself / I rest / after / lunch
+chiamarsi|be called|R|E|chiamato|chiamav|chiamer|chiamo chiami chiama chiamiamo chiamate chiamano|Mi chiamo Sara.|My name is Sara.|myself / I call / Sara
+piacere|be pleasing;like|I|E|piaciuto|piacev|piacer|piaccio piaci piace piacciamo piacete piacciono|Mi piace questo libro.|I like this book.|to me / is pleasing / this / book
+correre|run|I|A|corso|correv|correr|corro corri corre corriamo correte corrono|Corro al parco.|I run in the park.|I run / at the / park
+rompere|break|I|A|rotto|rompev|romper|rompo rompi rompe rompiamo rompete rompono|Rompo il bicchiere per sbaglio.|I break the glass by accident.|I break / the / glass / by / mistake
+cambiare|change|R|A|cambiato|cambiav|cambier|cambio cambi cambia cambiamo cambiate cambiano|Cambio idea.|I change my mind.|I change / idea
+contare|count|R|A|contato|contav|conter|conto conti conta contiamo contate contano|Conto fino a dieci.|I count to ten.|I count / up / to / ten
+passare|spend time;pass|R|A|passato|passav|passer|passo passi passa passiamo passate passano|Passo la serata a casa.|I spend the evening at home.|I spend / the / evening / at / home
+tagliare|cut|R|A|tagliato|tagliav|taglier|taglio tagli taglia tagliamo tagliate tagliano|Taglio il pane.|I cut the bread.|I cut / the / bread
+firmare|sign|R|A|firmato|firmav|firmer|firmo firmi firma firmiamo firmate firmano|Firmo il modulo.|I sign the form.|I sign / the / form
+consegnare|hand in;deliver|R|A|consegnato|consegnav|consegner|consegno consegni consegna consegniamo consegnate consegnano|Consegno il compito.|I hand in the assignment.|I hand in / the / assignment
+frequentare|attend|R|A|frequentato|frequentav|frequenter|frequento frequenti frequenta frequentiamo frequentate frequentano|Frequento un corso di italiano.|I attend an Italian course.|I attend / a / course / of / Italian
+ottenere|obtain;get|I|A|ottenuto|ottenev|otterr|ottengo ottieni ottiene otteniamo ottenete ottengono|Ottengo un buon risultato.|I get a good result.|I get / a / good / result
+condividere|share|I|A|condiviso|condividev|condivider|condivido condividi condivide condividiamo condividete condividono|Condivido gli appunti.|I share the notes.|I share / the / notes
+scoprire|discover|I|A|scoperto|scopriv|scoprir|scopro scopri scopre scopriamo scoprite scoprono|Scopro una parola nuova.|I discover a new word.|I discover / a / word / new
+accorgersi|notice;realize|I|E|accorto|accorgev|accorger|accorgo accorgi accorge accorgiamo accorgete accorgono|Mi accorgo dell'errore.|I notice the mistake.|myself / I notice / of the mistake
+`.trim();
+
 export const persons = ['io', 'tu', 'lui/lei', 'noi', 'voi', 'loro'];
-export const tenses = ['Presente', 'Passato prossimo', 'Imperfetto', 'Futuro semplice', 'Condizionale presente'] as const;
-export type Tense = typeof tenses[number];
+export {tenses, type Tense};
 export type Verb = {
-  it: string; meanings: string[]; irregular: boolean; auxiliary: 'avere' | 'essere'; part: string;
-  imperfect: string; future: string; present: string[]; example: string; english: string; gloss: string[];
+  it: string; base: string; reflexive: boolean; meanings: string[]; irregular: boolean;
+  auxiliary: 'avere' | 'essere'; part: string; imperfect: string; future: string;
+  present: string[]; example: string; english: string; gloss: string[];
+  bangla: {meaning: string; example: string};
+  level?:'A1'|'A2'|'B1';
 };
-export const verbs: Verb[] = source.split('\n').map(line => {
-  const [it, en, pattern, aux, part, imperfect, future, forms, example, english, literal] = line.split('|');
-  return {it, meanings:en.split(';'), irregular:pattern==='I', auxiliary:aux==='E'?'essere':'avere',part,imperfect,future,
-    present:forms.split(' '),example,english,gloss:literal.split(' / ')};
-});
-const auxiliaryForms = { avere: ['ho','hai','ha','abbiamo','avete','hanno'], essere: ['sono','sei','è','siamo','siete','sono'] };
-export function conjugate(v: Verb, tense: Tense, p: number): string[] {
-  switch (tense) {
-    case 'Presente': return [v.present[p]];
-    case 'Imperfetto': return [v.it==='essere' ? ['ero','eri','era','eravamo','eravate','erano'][p] : v.imperfect+['o','i','a','amo','ate','ano'][p]];
-    case 'Futuro semplice': return [v.future + ['ò','ai','à','emo','ete','anno'][p]];
-    case 'Condizionale presente': return [v.future + ['ei','esti','ebbe','emmo','este','ebbero'][p]];
-    case 'Passato prossimo': {
-      const prefix = auxiliaryForms[v.auxiliary][p] + ' ';
-      if(v.auxiliary==='avere') return [prefix+v.part,...(v.it==='perdere'?[prefix+'perduto']:v.it==='vedere'?[prefix+'veduto']:[])];
-      const stem = v.part.slice(0,-1);
-      return (p<3?['o','a']:['i','e']).map(ending=>prefix+stem+ending);
-    }
+
+function parseVerbs(text:string):Verb[] {
+  return text.split('\n').map(line => {
+    const [it, en, pattern, aux, part, imperfect, future, forms, example, english, literal] = line.split('|');
+    const reflexive=it.endsWith('rsi');
+    return {it,base:reflexive?it.slice(0,-2)+'e':it,reflexive,meanings:en.split(';'),
+      irregular:pattern==='I',auxiliary:aux==='E'?'essere':'avere',part,imperfect,future,
+      present:forms.split(' '),example,english,gloss:literal.split(' / '),bangla:verbBangla[it]};
+  });
+}
+export const originalVerbs = parseVerbs(source);
+export const phaseOneVerbs = [...originalVerbs, ...parseVerbs(added)];
+
+function expandedVerbs():Verb[] {
+  let level:NonNullable<Verb['level']>='A1';
+  const entries:Verb[]=[];
+  for(const row of regularVerbEntries.split('\n')){
+    if(row==='A1'||row==='A2'||row==='B1'){level=row;continue;}
+    const [it,en,bn,objectIt,objectEn,bnExample,pattern]=row.split('|');
+    const reflexive=it.endsWith('rsi');
+    const base=reflexive?it.slice(0,-2)+'e':it;
+    const group=base.slice(-3);
+    if(group!=='are'&&group!=='ire')throw Error('Expected a regular -are or -ire verb: '+it);
+    const root=base.slice(0,-3);
+    const palate=/[cg]$/.test(root)&&group==='are';
+    const beforeI=palate?root+'h':root.endsWith('i')?root.slice(0,-1):root;
+    const atTu=pattern==='ii'?root:beforeI;
+    const subjAre=palate?root+'h':root;
+    const present=group==='are'?[root+'o',atTu+'i',root+'a',beforeI+'iamo',root+'ate',root+'ano']:
+      [root+(pattern==='isc'?'isco':'o'),root+(pattern==='isc'?'isci':'i'),root+(pattern==='isc'?'isce':'e'),root+'iamo',root+'ite',root+(pattern==='isc'?'iscono':'ono')];
+    const future=group==='ire'?base.slice(0,-1):(/(?:ci|gi|sci)$/.test(root)?root.slice(0,-1):subjAre)+'er';
+    const example='Voglio '+it+(objectIt?' '+objectIt:'')+'.';
+    const english='I want to '+en+(objectEn?' '+objectEn:'')+'.';
+    entries.push({it,base,reflexive,meanings:[en],irregular:false,auxiliary:reflexive||it==='guarire'?'essere':'avere',
+      part:root+(group==='are'?'ato':'ito'),imperfect:root+(group==='are'?'av':'iv'),future,present,
+      example,english,gloss:['Voglio = I want to',it+' = '+en,...(objectIt?[objectIt+' = '+objectEn]:[])],
+      bangla:{meaning:bn,example:bnExample},level});
   }
+  return entries;
+}
+export const verbs = [...phaseOneVerbs,...expandedVerbs()];
+const auxiliaries = {essere:verbs[0],avere:verbs[1]};
+export function conjugate(verb:Verb,tense:Tense,person:number) {
+  return formOf(verb,tense,person,auxiliaries);
+}
+export function gerund(verb:Verb) {
+  const form=verb.it==='essere'?'essendo':verb.imperfect.slice(0,-1)+'ndo';
+  return verb.reflexive?form+'si':form;
 }
 export function groupOf(it:string) {
   if(it==='dire')return '-ire (contracted from dicere; conjugates with -ere verbs)';
   if(it==='fare'||it==='proporre'||it==='tradurre')return 'contracted second conjugation';
   if(it==='essere')return 'auxiliary, irregular';
+  if(it.endsWith('rsi'))return '-'+it.slice(-4,-2)+'e';
   return '-'+it.slice(-3);
 }
+
+export const verbNotes:Record<string,readonly [string,string,string]>={
+  andare:['Use andare a with a city or with a scuola and a casa. In compound tenses, use essere.','শহর, স্কুল বা বাড়ির দিকে যাওয়ার কথা বলতে andare a বসে। যৌগিক কালে essere ব্যবহার করো।','Usa andare a con una città, a scuola e a casa. Nei tempi composti usa essere.'],
+  potere:['Use potere + infinitive to express ability or permission. In compound tenses, the auxiliary can depend on the whole construction.','সামর্থ্য বা অনুমতি বোঝাতে potere-এর পরে মূল ক্রিয়া বসাও। যৌগিক কালে সহায়ক ক্রিয়া পুরো বাক্যের ওপর নির্ভর করতে পারে।','Potere + infinito indica possibilità o permesso. Nei tempi composti l’ausiliare può dipendere dalla costruzione.'],
+  volere:['Use volere + infinitive to express what you want to do. Vorrei makes a request more polite.','কী করতে চাও বলতে volere-এর পরে মূল ক্রিয়া বসাও। vorrei দিয়ে আরও ভদ্রভাবে চাইতে পারো।','Volere + infinito indica un desiderio. Vorrei rende una richiesta più cortese.'],
+  dovere:['Dovere + infinitive expresses an obligation. Devo studiare means I have to study.','বাধ্যবাধকতা বোঝাতে dovere-এর পরে মূল ক্রিয়া বসে। devo studiare মানে আমাকে পড়তে হবে।','Dovere + infinito indica un obbligo. Esempio: devo studiare.'],
+  sapere:['Use sapere + infinitive for a skill and sapere che for a fact. Use conoscere when you are familiar with a person or place.','দক্ষতার জন্য sapere-এর পরে মূল ক্রিয়া বসে। তথ্যের জন্য sapere che। মানুষ বা জায়গা চেনার জন্য conoscere।','Usa sapere + infinito per un’abilità e sapere che per un fatto. Usa conoscere per la familiarità.'],
+  piacere:['The thing you like is the subject. Use mi piace with one thing and mi piacciono with several.','যা ভালো লাগে সেটিই বাক্যের কর্তা। একটিতে mi piace, একাধিক হলে mi piacciono।','La cosa che piace è il soggetto. Usa mi piace con il singolare e mi piacciono con il plurale.'],
+  passare:['Use avere for spending time, as in ho passato la serata. Use essere in sono passato da casa.','সময় কাটানোর অর্থে avere বসে, যেমন ho passato la serata। sono passato da casa-তে essere বসে।','Per trascorrere del tempo usa avere, come in ho passato la serata. In sono passato da casa usa essere.'],
+  finire:['Use avere when you finish something. Use essere when that thing ends, as in la lezione è finita.','তুমি কিছু শেষ করলে avere বসে। কোনো কিছু নিজেই শেষ হলে essere বসে, যেমন la lezione è finita।','Usa avere se finisci qualcosa. Usa essere se la cosa finisce, come in la lezione è finita.'],
+  cambiare:['Use avere when you change something, as in ho cambiato idea. Use essere when the subject itself changes, as in il tempo è cambiato.','কিছু বদলালে avere বসে, যেমন ho cambiato idea। কর্তা নিজে বদলালে essere বসে, যেমন il tempo è cambiato।','Usa avere se cambi qualcosa. Usa essere se cambia il soggetto, come in il tempo è cambiato.'],
+  riuscire:['Use riuscire a + infinitive to mean manage to do something.','কোনো কাজ করতে পারা বোঝাতে riuscire a-এর পরে মূল ক্রিয়া বসে।','Riuscire a + infinito indica che si è capaci di fare qualcosa.'],
+  accorgersi:['Use accorgersi di before a noun or infinitive, and accorgersi che before a clause.','বিশেষ্য বা মূল ক্রিয়ার আগে accorgersi di, আর পূর্ণ বাক্যের আগে accorgersi che বসে।','Usa accorgersi di con un nome o un infinito, e accorgersi che con una frase.'],
+};

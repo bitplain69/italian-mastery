@@ -1,0 +1,37 @@
+'use client';
+
+import {useState} from 'react';
+import {MessageCircleQuestion} from 'lucide-react';
+import {explain,explanationActions,type ExplainRef,type ExplanationAction} from '../lib/built-in-tutor';
+import {matches} from '../lib/review';
+import {languageLabel,useLearningLanguage} from './LearningLanguage';
+
+export default function ExplainThis({source,answer}:{source:ExplainRef;answer?:string}){
+  const language=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
+  const [open,setOpen]=useState(false);
+  const [action,setAction]=useState<ExplanationAction>('simple');
+  const [response,setResponse]=useState('');
+  const [checked,setChecked]=useState(false);
+  const result=open?explain(source,action,language,answer):null;
+  return <div className="explain-box stack">
+    <button type="button" className="secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <MessageCircleQuestion size={16} aria-hidden="true"/> {label('Explain this','এটা বুঝিয়ে দাও','Spiega questo')}
+    </button>
+    {result&&<>
+      <label className="stack">{label('Explanation type','ব্যাখ্যার ধরন','Tipo di spiegazione')}
+        <select className="field" value={action} onChange={event=>{setAction(event.target.value as ExplanationAction);setResponse('');setChecked(false);}}>
+          {explanationActions.map(([id,en,bn,it])=><option key={id} value={id}>{label(en,bn,it)}</option>)}
+        </select>
+      </label>
+      <div className="stack tutor-text" aria-live="polite"><p>{result.feedback}</p>{result.example&&<p>{result.example}</p>}</div>
+      {result.quiz&&<form className="stack" onSubmit={event=>{event.preventDefault();setChecked(true);}}>
+        <p>{result.quiz.prompt}</p>
+        <label className="stack">{label('Your answer','তোমার উত্তর','La tua risposta')}<input className="field" value={response} onChange={event=>{setResponse(event.target.value);setChecked(false);}}/></label>
+        <button type="submit" className="btn" disabled={!response.trim()}>{label('Check answer','উত্তর যাচাই করো','Controlla')}</button>
+        {checked&&<p role="status">{matches(response,result.quiz.answers)?label('Correct.','সঠিক।','Corretto.'):
+          label('Compare with this model','নমুনার সঙ্গে মিলিয়ে দেখো','Confronta con il modello')}{' '}{result.quiz.answers.join(' / ')}</p>}
+      </form>}
+    </>}
+  </div>;
+}

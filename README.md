@@ -1,6 +1,6 @@
 # Italian Mastery AI
 
-A mobile-friendly Italian study app for an English-speaking learner. The daily course starts with A1 foundations and works toward B1 skills. The placement test includes a Pre-A1 starting option.
+A mobile-friendly Italian study app with English and Bangla explanations. The daily course starts with A1 foundations and works toward B1 skills. The placement test includes a Pre-A1 starting option.
 
 ## Open it on your Windows laptop
 
@@ -23,11 +23,13 @@ Open the same local address. The service worker caches the public app and its as
 
 ## Course and practice
 
-The bundled content has 60 lessons, 490 vocabulary entries, and 113 verbs. Lessons include an English gloss, grammar, sentence construction and automatically graded checkpoints. Vocabulary review intervals start at ten minutes for forgotten cards or thirty minutes for difficult cards. Consecutive easy recalls start at one day, then double up to 90 days. Retention in Progress requires successful spaced recalls. Verb tables cover five tenses. Free writing and conversation have model answers and self-assessment rather than automatic proficiency scores. Devices with Italian speech support can play examples. Microphone support depends on the browser.
+The bundled content has 60 lessons, 1,098 vocabulary entries, 320 verbs, and 30 searchable grammar topics. Lessons include glosses, grammar, sentence construction and automatically graded checkpoints. **Explain this** opens a lesson explanation without leaving the activity. Vocabulary review intervals start at ten minutes for forgotten cards or thirty minutes for difficult cards. Consecutive easy recalls start at one day, then double up to 90 days. Retention in Progress requires successful spaced recalls. Verb tables cover 14 tenses and moods plus non-finite forms. Skills includes graded reading, guided writing, listening, dictation and classroom questions. Devices with Italian speech support can play examples. Microphone support depends on the browser.
+
+The built-in tutor works without a provider account. It looks up course examples, recognizes a set of common errors, and recommends practice from saved results. Open-ended questions can use an optional server-side provider when configured. The tutor screen asks for consent before sending a message to that provider.
 
 ## Cloud setup
 
-Use [the cloud setup guide](docs/cloud-setup.md) when your GitHub, Supabase and Vercel accounts are ready. The cloud schema and server routes are included. Real email delivery, cross-device sync and paid AI API calls still require provider setup and live verification.
+Use the [cloud setup guide](docs/cloud-setup.md) to connect GitHub, Supabase and Vercel. See the [release checks](docs/phases-3-5-verification.md) for the branch's test results and live verification steps.
 
 The project uses Supabase PostgreSQL for synchronized data and per-browser storage in offline/local mode. Curriculum is bundled as typed source so it can work offline. The content check is read-only and can be run repeatedly.
 
@@ -44,6 +46,6 @@ For browser tests, install Chromium using `npx playwright install chromium` and 
 
 ## Known gaps
 
-The vocabulary inventory is smaller than the suggested cumulative A2 and B1 targets. Model answers do not cover every valid free-form translation. Browser text-to-speech and recognition do not grade pronunciation. Assessments are internal practice and estimates, with a limited question bank. Local test coverage does not establish a live provider integration or support on every mobile browser.
+The vocabulary inventory is partway toward 2,500 entries. Model answers cover a finite set of accepted translations. Writing feedback covers a finite set of errors. Speech features support listening and self-assessment. Assessments are internal practice and estimates, with a limited question bank.
 
 Site photograph from Unsplash. DM Sans and DM Serif Display are distributed with their licenses in public/fonts.

@@ -1,8 +1,14 @@
 'use client';
 
+import ExplainThis from './ExplainThis';
 import { useEffect, useRef, useState } from 'react';
+import {courseBangla} from '../data/courseBangla';
+import {Guidance,languageLabel,useLearningLanguage} from './LearningLanguage';
 import { chapters, lessons, type Lesson } from '../data/course';
 import type { PageProps, StudyEvent } from '../lib/types';
+import CoursePath from './CoursePath';
+import CourseSession,{type CourseRound} from './CourseSession';
+import {adaptiveProfile,completedLessons,courseItems,lessonDifficulty,readCourseItems,reviewItems,unitItems} from '../lib/course-practice';
 
 const style = `
 .course-space{display:grid;gap:1.15rem}.course-space h2,.course-space h3,.course-space p{margin:0}
@@ -34,9 +40,12 @@ function last(items: StudyEvent[], predicate: (e: StudyEvent) => boolean) {
   return items.filter(predicate).at(-1);
 }
 
-function Overview({ lesson, prior, records, save, start }: {
-  lesson: Lesson; prior: Lesson; start: () => void;
+function Overview({ lesson, prior, records, save, start, legacy, resuming }: {
+  lesson: Lesson; prior: Lesson; start: () => void; legacy:boolean; resuming:boolean;
 } & Pick<PageProps, 'records' | 'save'>) {
+  const language=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
+  const bangla=courseBangla[lesson.day-1];
   const note = last(records, e => e.kind === 'teachback' && e.key === String(lesson.day));
   const [draft, setDraft] = useState(typeof note?.data.text === 'string' ? note.data.text : '');
   const [comparison, setComparison] = useState(false);
@@ -54,22 +63,25 @@ function Overview({ lesson, prior, records, save, start }: {
     <div className="panel stack">
       <div className="eyebrow">Italian in context</div>
       <p className="course-lead" lang="it">{lesson.italian}</p>
-      <p>{lesson.english}</p>
-      <details><summary>Word-by-word meaning</summary>
+      <Guidance en={lesson.english} bn={bangla.example}/>
+      {language!=='it'&&<details><summary>{label('Word by word (English)','শব্দে শব্দে (ইংরেজি)','Parola per parola')}</summary>
         <div className="course-gloss">{lesson.chunks.map((part,i) => <div key={i}><strong lang="it">{part.it}</strong><small>{part.en}</small></div>)}</div>
-      </details>
+      </details>}
     </div>
-    <section className="panel stack"><h3>How it works</h3><p>{lesson.rule}</p>
-      <details><summary>Explain in 3 points</summary><ol>
+    <section className="panel stack"><h3>{label('How it works','কীভাবে কাজ করে','Come funziona')}</h3><Guidance en={lesson.rule} bn={bangla.rule} it={lesson.italian}/>
+      {(language==='en'||language==='both')&&<details><summary>Explain in 3 points</summary><ol>
         <li>{lesson.objective}</li><li>{lesson.rule.split(/(?<=\.)\s/)[0]}</li><li>In context, <em lang="it">{lesson.chunks[0].it}</em> means “{lesson.chunks[0].en}”.</li>
-      </ol></details>
-      <p className="muted">Build one sentence, fill a gap and answer a question. Score at least two out of three to finish.</p>
-      <button className="btn" onClick={start}>Start practice</button>
+      </ol></details>}
+      <p className="muted">{legacy?
+        label('Build a sentence, fill a gap, and answer a question. Get at least two correct.','বাক্য গঠন, ফাঁকা জায়গা পূরণ এবং একটি প্রশ্ন। অন্তত দুটি সঠিক করো।','Costruisci una frase, completa uno spazio e rispondi a una domanda. Ne servono due corrette.'):
+        label('Try eight activities in about 5–15 minutes. Get five of the seven graded activities right to complete the lesson.','প্রায় ৫–১৫ মিনিটে আটটি অনুশীলন করো। পাঠ শেষ করতে সাতটি যাচাই করা অনুশীলনের মধ্যে পাঁচটি সঠিক করো।','Prova otto attività in circa 5–15 minuti. Completa cinque delle sette attività valutate.')}</p>
+<ExplainThis key={lesson.day} source={{kind:"lesson",day:lesson.day}}/>
+            <button className="btn" onClick={start}>{resuming?label('Resume practice','অনুশীলনে ফিরুন','Riprendi la pratica'):label('Start practice','অনুশীলন শুরু করো','Inizia la pratica')}</button>
     </section>
     <div className="course-columns"><section className="panel stack"><div className="eyebrow">Recall</div>
       <h3>{lesson.day === 1 ? 'Your first review' : 'Yesterday’s review'}</h3>
       <p>Say this in Italian before you reveal the model.</p>
-      <strong>{prior.english}</strong>
+      <Guidance en={prior.english} bn={courseBangla[prior.day-1].example} it='Ricordi la frase della lezione precedente?'/>
       <button className="secondary" aria-expanded={reveal} onClick={()=>setReveal(!reveal)}>{reveal ? 'Hide model' : 'Reveal model'}</button>
       {reveal && <p lang="it">{prior.italian}</p>}
     </section><section className="panel stack"><div className="eyebrow">Teach it back</div>
@@ -78,7 +90,7 @@ function Overview({ lesson, prior, records, save, start }: {
         <textarea className="field" maxLength={1800} value={draft} onChange={e=>{setDraft(e.target.value);setSent(false);setComparison(false);}}/>
       </label>
       {!comparison ? <button className="secondary" disabled={!draft.trim()} onClick={()=>setComparison(true)}>Compare with the model</button> :
-      <div className="stack course-rubric"><p>{lesson.rule} Example: <em lang="it">{lesson.italian}</em></p>
+      <div className="stack course-rubric"><Guidance en={lesson.rule} bn={bangla.rule}/><p lang="it">{lesson.italian}</p>
         <label><input type="checkbox" checked={explained} onChange={e=>{setExplained(e.target.checked);setSent(false);}}/>My explanation captures the main idea.</label>
         <label><input type="checkbox" checked={example} onChange={e=>{setExample(e.target.checked);setSent(false);}}/>My example uses the pattern correctly.</label>
         <p className="course-feedback">{!explained ? 'Compare your explanation with the rule and add the important difference.' : !example ? 'Try changing a name, place or time in the Italian model to make your own example.' : 'You marked both criteria. Check whether you can still explain the idea tomorrow.'}</p>
@@ -88,9 +100,12 @@ function Overview({ lesson, prior, records, save, start }: {
   </>;
 }
 
-function Practice({ lesson, round, records, save, close }: {
+function LegacyPractice({ lesson, round, records, save, close }: {
   lesson: Lesson; round: string; close: () => void;
 } & Pick<PageProps, 'save'|'records'>) {
+  const language=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
+  const bangla=courseBangla[lesson.day-1];
   const prefix = 'course/' + lesson.day + '/' + round + '/';
   const attempts = records.filter(e=>e.kind === 'attempt' && e.key.startsWith(prefix));
   const byStep = [0,1,2].map(n=>last(attempts,e=>e.key===prefix+n));
@@ -141,23 +156,30 @@ function Practice({ lesson, round, records, save, close }: {
   </section>;
   return <section className="panel stack">
     <div className="eyebrow">Exercise {step+1} of 3</div>
-    <h3>{['Build the Italian sentence','Supply the missing word','Check your understanding'][step]}</h3>
-    <p lang={step===1?'it':undefined}>{prompt}</p>
+    <h3>{[
+      label('Build the Italian sentence','ইতালীয় বাক্যটি গঠন করো','Costruisci la frase in italiano'),
+      label('Supply the missing word','খালি জায়গায় শব্দ বসাও','Completa la frase'),
+      label('Check your understanding','বুঝেছ কি না যাচাই করো','Verifica la comprensione'),
+    ][step]}</h3>
+    {step===0?<Guidance en={prompt} bn={bangla.example} it="Metti in ordine le parole della frase della lezione."/>:
+      <p lang={step===1?'it':'en'}>{prompt}</p>}
     {step===0 && !submitted && <>
       <div className="course-bank answer" aria-label="Your sentence">{picked.length ? picked.map(i=><button key={i} className="course-token" aria-label={'Remove '+words[i]} onClick={()=>setPicked(picked.filter(p=>p!==i))}>{words[i]}</button>) : <span className="muted">Select words in sentence order.</span>}</div>
       <div className="course-bank">{bank.map(i=><button lang="it" className="course-token" key={i} disabled={picked.includes(i)} onClick={()=>setPicked([...picked,i])}>{words[i]}</button>)}</div>
       <button className="btn" disabled={picked.length!==words.length} onClick={()=>grade(picked.map(i=>words[i]).join(' '))}>Check sentence</button>
     </>}
-    {step===1 && <><p className="muted">{lesson.gap.meaning}</p>
+    {step===1 && <>{(language==='en'||language==='both')&&<p className="muted" lang="en">{lesson.gap.meaning}</p>}
       {!submitted && <form className="stack" onSubmit={e=>{e.preventDefault();grade(typed);}}>
         <label className="stack">Missing Italian<input className="field" autoComplete="off" autoCapitalize="off" maxLength={140} value={typed} onChange={e=>setTyped(e.target.value)}/></label>
         <button className="btn" disabled={!typed.trim()}>Check answer</button></form>}</>}
     {step===2 && !submitted && <div className="course-choices">{lesson.check.choices.map(c=><button className="course-option" key={c} onClick={()=>grade(c)}>{c}</button>)}</div>}
     {submitted && <div className="stack" aria-live="polite">
-      <div className="course-feedback"><strong>{submitted.correct ? 'Correct.' : 'Review the answer.'}</strong>
+      <div className="course-feedback"><strong>{submitted.correct?label('Correct.','সঠিক।','Corretto.'):label('Review the answer.','উত্তরটি মিলিয়ে দেখো।','Rivedi la risposta.')}</strong>
         {!submitted.correct && <p>Your answer: {submitted.answer}</p>}
-        <p>{step===1 ? lesson.gap.text.replace('___',gold).replace(/[’']\s+/g,'’') : gold}</p><p>{step===2 ? lesson.check.reason : lesson.rule}</p>
+        <p lang="it">{step===1 ? lesson.gap.text.replace('___',gold).replace(/[’']\s+/g,'’') : gold}</p>
+        <Guidance en={step===2?lesson.check.reason:lesson.rule} bn={bangla.rule}/>
       </div>
+      <ExplainThis key={step} source={{kind:"practice",id:["build","gap","choice"][step]+":"+lesson.day}} answer={submitted.answer}/>
       <button className="btn" onClick={next}>{step===2?'Finish lesson':'Continue'}</button>
     </div>}
   </section>;
@@ -174,56 +196,93 @@ export default function Course({page,records,save}:PageProps) {
   const [chapter,setChapter] = useState(0);
   const [query,setQuery] = useState('');
   const [round,setRound] = useState<string|null>(null);
+  const [session,setSession] = useState<CourseRound|null>(null);
+  const language=useLearningLanguage();
+  const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const grammar = page==='grammar';
   useEffect(()=>{
-    const restore=()=>{const day=getDay();setSelected(day);if(day)setChapter(Math.floor((day-1)/15));setRound(null);};
+    const restore=()=>{const day=getDay();setSelected(day);if(day)setChapter(Math.floor((day-1)/15));setRound(null);setSession(null);};
     restore();window.addEventListener('popstate',restore);
     return ()=>window.removeEventListener('popstate',restore);
   },[page]);
   function open(day:number|null) {
-    setSelected(day);setRound(null);
+    setSelected(day);setRound(null);setSession(null);
+    if(day)setChapter(Math.floor((day-1)/15));
     const url=new URL(window.location.href);
     if(day)url.searchParams.set('day',String(day)); else url.searchParams.delete('day');
     window.history.replaceState(null,'',url);
   }
-  const completed=new Set(records.filter(e=>e.kind==='lesson').map(e=>e.key));
+  const completed=completedLessons(records);
   const lesson=selected ? lessons[selected-1] : undefined;
   const chapterData=chapters[chapter];
+  const profile=grammar?null:adaptiveProfile(records);
   const filtered=lessons.filter(l=>query.trim()
     ? (l.title+' '+l.rule+' '+l.objective).toLowerCase().includes(query.trim().toLowerCase())
     : Math.floor((l.day-1)/15)===chapter);
-  function start() {
-    if(!lesson)return;
-    const priorRound=last(records,e=>e.kind==='course-round' && e.key===String(lesson.day));
-    const priorId=priorRound?.data.round;
-    const isFinished=records.some(e=>e.kind==='course-round-end' && e.key===String(lesson.day) && e.data.round===priorId);
-    if(typeof priorId==='string'&&!isFinished){setRound(priorId);return;}
-    const id=crypto.randomUUID();
-    save('course-round',String(lesson.day),{round:id});
-    setRound(id);
+  function unfinished(key:string){
+    const ended=new Set(records.filter(e=>e.kind==='course-round-end'&&e.key===key).map(e=>e.data.round));
+    return last(records,e=>e.kind==='course-round'&&e.key===key&&
+      typeof e.data.round==='string'&&!ended.has(e.data.round));
   }
+  const previous=lesson?unfinished(String(lesson.day)):undefined;
+  function openSession(key:string,items:string[],guided=false,resume=true){
+    const prior=resume?unfinished(key):undefined;
+    const priorItems=readCourseItems(prior?.data.items);
+    if(priorItems&&typeof prior?.data.round==='string'){
+      setSession({id:prior.data.round,key,items:priorItems,guided:prior.data.guided===true});
+      return;
+    }
+    if(!items.length)return;
+    const id=crypto.randomUUID();
+    save('course-round',key,{round:id,version:2,items,guided});
+    setSession({id,key,items,guided});
+  }
+  function start(){
+    if(!lesson)return;
+    const key=String(lesson.day);
+    const past=records.filter(e=>e.kind==='course-round-end'&&e.key===key).length;
+    if(previous&&typeof previous.data.round==='string'&&!readCourseItems(previous.data.items)){
+      setRound(previous.data.round);
+      return;
+    }
+    if(grammar&&!previous){
+      const id=crypto.randomUUID();
+      save('course-round',key,{round:id});
+      setRound(id);
+      return;
+    }
+    const difficulty=lessonDifficulty(profile?.topics??[],lesson.day);
+    openSession(key,courseItems(lesson.day,past,difficulty),difficulty==='guided');
+  }
+  const due=profile?reviewItems(records,Date.now(),profile):[];
   return <div className="course-space"><style>{style}</style>
-    {!lesson ? <>
+    {session?<CourseSession key={session.id} round={session} records={records} save={save} onClose={()=>open(null)}
+      onRetry={items=>openSession('review',items,true,false)}/>:
+    !lesson ? grammar ? <>
       <section className="panel stack">
-        <div className="course-head"><div className="stack"><div className="eyebrow">{grammar ? 'Grammar reference' : '60-day curriculum'}</div>
-          <h2>{grammar?'Grammar in context':'My learning path'}</h2>
-          <p className="muted">{grammar?'Find a rule, read it in a sentence and try it yourself.':'Work through four chapters at your own pace. Each day ends with three short exercises.'}</p></div>
+        <div className="course-head"><div className="stack"><div className="eyebrow">Grammar reference</div>
+          <h2>Grammar in context</h2>
+          <p className="muted">Find a rule, read it in a sentence and try it yourself.</p></div>
           <span className="chip">{completed.size} / 60 completed</span></div>
-        <label className="course-filter">{grammar?'Search grammar':'Find a lesson'}<input className="field" type="search" value={query} placeholder={grammar?'Try “imperfetto”':'Try “directions”'} onChange={e=>setQuery(e.target.value)}/></label>
+        <label className="course-filter">Search grammar<input className="field" type="search" value={query} placeholder="Try “imperfetto”" onChange={e=>setQuery(e.target.value)}/></label>
       </section>
-      {!query.trim() && <div className="course-options" aria-label="Course chapters">{chapters.map((c,i)=><button className="course-option" key={c.level} aria-pressed={chapter===i} onClick={()=>setChapter(i)}>{c.level}</button>)}</div>}
+      {!query.trim()&&<div className="course-options" aria-label="Course chapters">{chapters.map((c,i)=><button className="course-option" key={c.level} aria-pressed={chapter===i} onClick={()=>setChapter(i)}>{c.level}</button>)}</div>}
       <section className="panel stack"><div className="stack"><div className="eyebrow">{query.trim()?'Search results':'Days '+(chapter*15+1)+'–'+(chapter*15+15)}</div>
         <h3>{query.trim() ? filtered.length+' matching lessons' : chapterData.title}</h3>{!query.trim()&&<p className="muted">{chapterData.description}</p>}</div>
-        {filtered.length ? <div className="course-cards">{filtered.map(l=><button className="course-card" aria-label={'Open day '+l.day} key={l.day} onClick={()=>open(l.day)}>
-          <small>Day {String(l.day).padStart(2,'0')}{completed.has(String(l.day))?' · Completed':''}</small><strong>{l.title}</strong>
-          <span>{grammar?l.rule:l.objective}</span>
-        </button>)}</div> : <p>Try a shorter word or clear the search to browse the chapters.</p>}
+        {filtered.length?<div className="course-cards">{filtered.map(l=><button className="course-card" aria-label={'Open day '+l.day} key={l.day} onClick={()=>open(l.day)}>
+          <small>Day {String(l.day).padStart(2,'0')}{completed.has(l.day)?' · Completed':''}</small><strong>{l.title}</strong><span>{l.rule}</span>
+        </button>)}</div>:<p>Try a shorter word or clear the search to browse the chapters.</p>}
       </section>
-    </> : <>
-      <div className="course-head"><button className="secondary" onClick={()=>open(null)}>{grammar?'Grammar index':'All lessons'}</button><span className="chip">{lesson.level} · Day {lesson.day}</span></div>
+    </>:<CoursePath records={records} profile={profile!} chapter={chapter} setChapter={setChapter} query={query} setQuery={setQuery}
+      open={open} checkpoint={unit=>{
+        const key='unit:'+unit;
+        openSession(key,unitItems(unit,records.filter(e=>e.kind==='course-round-end'&&e.key===key).length));
+      }} review={()=>openSession('review',due,true)} canReview={due.length>0||Boolean(unfinished('review'))}/>:<>
+      <div className="course-head"><button className="secondary" onClick={()=>open(null)}>{grammar?'Grammar index':label('All lessons','সব পাঠ','Tutte le lezioni')}</button><span className="chip">{lesson.level} · Day {lesson.day}</span></div>
       <header className="stack"><h2>{lesson.title}</h2><p>{lesson.objective}</p></header>
-      {round ? <Practice key={round} lesson={lesson} round={round} records={records} save={save} close={()=>setRound(null)}/> :
-      <Overview key={lesson.day} lesson={lesson} prior={lessons[Math.max(0,lesson.day-2)]} start={start} records={records} save={save}/>}
+      {round?<LegacyPractice key={round} lesson={lesson} round={round} records={records} save={save} close={()=>setRound(null)}/>:
+      <Overview key={lesson.day} lesson={lesson} prior={lessons[Math.max(0,lesson.day-2)]} start={start} records={records} save={save}
+        legacy={previous?!readCourseItems(previous.data.items):grammar} resuming={Boolean(previous)}/>}
     </>}
   </div>;
 }
