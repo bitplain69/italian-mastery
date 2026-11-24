@@ -9,6 +9,7 @@ import {adaptiveProfile,exerciseFor} from "../lib/course-practice";
 import {lessons} from "../data/course";
 import {matches} from "../lib/review";
 import type {PageProps} from "../lib/types";
+import VoiceTutor from "./VoiceTutor";
 import {languageLabel,useLearningLanguage} from "./LearningLanguage";
 
 const examples:Record<TutorMode,string>={
@@ -25,6 +26,8 @@ export default function Tutor({records,save}:PageProps){
   const language=useLearningLanguage();
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const [provider,setProvider]=useState('');
+  const [voiceAvailable,setVoiceAvailable]=useState(false);
+  const [showVoice,setShowVoice]=useState(false);
   const [engine,setEngine]=useState<'built-in'|'ai'>('built-in');
   const [mode,setMode]=useState<TutorMode>('Explain');
   const [input,setInput]=useState('');
@@ -48,7 +51,9 @@ export default function Tutor({records,save}:PageProps){
   useEffect(()=>{
     let active=true;
     appRequest('/api/tutor').then(response=>{
-      if(active&&response.state==='ready'&&typeof response.provider==='string')setProvider(response.provider);
+      if(active&&response.state==='ready'&&typeof response.provider==='string'){
+        setProvider(response.provider);setVoiceAvailable(response.voice===true);
+      }
     }).catch(()=>{ /* Built-in explanations require no provider. */ });
     return ()=>{active=false;};
   },[]);
@@ -106,6 +111,12 @@ export default function Tutor({records,save}:PageProps){
         <p className="muted">{engine==='built-in'?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider}</p>
       </div></div>
       <div className="row">
+        <button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
+          {showVoice?"Back to text tutor":"Voice conversation"}
+        </button>
+      </div>
+      {showVoice?<VoiceTutor available={voiceAvailable}/>:<>
+      <div className="row">
         <button type="button" className="secondary" disabled={busy} onClick={()=>{setThread(crypto.randomUUID());setBuilt(undefined);setStatus('');}}>{label('New conversation','নতুন কথোপকথন','Nuova conversazione')}</button>
         {provider&&<label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>setEngine(e.target.value as 'built-in'|'ai')}>
           <option value="built-in">{label('Built-in tutor','অন্তর্নির্মিত শিক্ষক','Tutor integrato')}</option><option value="ai">AI · {provider}</option></select></label>}
@@ -145,6 +156,7 @@ export default function Tutor({records,save}:PageProps){
         </div>
         {status&&<p role="status">{status}</p>}
       </form>
+      </>}
     </section>
     <aside className="panel stack tutor-weak">
       <h3 className="row"><GraduationCap size={20}/> {label('Practise your weak spots','যেখানে ভুল হচ্ছে','Ripassa i punti deboli')}</h3>

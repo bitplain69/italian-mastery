@@ -195,9 +195,36 @@ describe("tutor route with a controlled AI transport",()=>{
     expect(String(url)).toMatch(/^https:\/\/api.cloudflare.com\/client\/v4\//);
     expect(options?.redirect).toBe("error");
     const sent=JSON.parse(String(options?.body));
-    expect(sent.model).toBe("@cf/google/gemma-4-26b-a4b-it");
+    expect(sent.model).toBe("@cf/qwen/qwen3.8-27b");
     expect(sent.messages[1].content).toContain('"language":"both"');
     expect(await res.text()).not.toContain("mock-provider-token");
+  });
+  it("validates a spoken turn and sends only bounded recent context to Workers AI",async()=>{
+    vi.stubEnv("TUTOR_PROVIDER","workers-ai");
+    vi.stubEnv("WORKERS_AI_ACCOUNT_ID","a".repeat(32));
+    vi.stubEnv("WORKERS_AI_API_TOKEN","mock-provider-token");
+    const result={spokenItalian:"Vai spesso in biblioteca?",feedback:"গ্রন্থাগার মানে biblioteca।",example:"",nextQuestion:"",uncertain:false};
+    const history=Array.from({length:12},(_,i)=>({learner:"Turn "+i,italian:"c".repeat(510),privateData:"discard me"}));
+    const payload={mode:"Conversation",prompt:"Sono andato in biblioteca.",language:"bn",voice:{level:"A2",corrections:true,history}};
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({
+      choices:[{finish_reason:"stop",message:{content:JSON.stringify(result)}}],
+    }));
+    const res=await tutor.POST(request("tutor",payload));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({reply:result,provider:"Cloudflare Workers AI"});
+    const sent=JSON.parse(String(upstream.mock.calls[2][1]?.body));
+    const input=JSON.parse(sent.messages[1].content);
+    expect(sent.response_format.json_schema.schema.required).toContain("spokenItalian");
+    expect(input).toMatchObject({language:"bn",voice:{level:"A2",corrections:true,opening:"Ciao! Che cosa hai fatto oggi?"}});
+    expect(input.voice.recentTurns).toHaveLength(10);
+    expect(input.voice.recentTurns[0]).toEqual({learner:"Turn 2",italian:"c".repeat(500)});
+  });
+  it("rejects invalid voice settings before quota and never sends a voice request to OpenAI",async()=>{
+    const payload={mode:"Conversation",prompt:"Ciao!"};
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(learner));
+    expect((await tutor.POST(request("tutor",{...payload,voice:{level:"C2",corrections:true}}))).status).toBe(400);
+    expect((await tutor.POST(request("tutor",{...payload,voice:{level:"A1",corrections:true}}))).status).toBe(503);
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
   it("returns the validated tutor output with no fabricated performance points",async()=>{
     const result={feedback:"Aspetto can mean “I wait” or “appearance”, depending on context.",example:"Aspetto il treno.",nextQuestion:"Which use fits the example?",uncertain:false};

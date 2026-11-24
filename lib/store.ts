@@ -28,9 +28,10 @@ function loadRows(owner:string) {
   }
   return rows;
 }
-export async function appRequest(path:string, body?:unknown) {
+export async function appRequest(path:string, body?:unknown, cancel?:AbortSignal) {
+  const timeout=AbortSignal.timeout(path==="/api/tutor"?46000:22000);
   const response=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
-    headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(path==="/api/tutor"?46000:22000)});
+    headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:cancel?AbortSignal.any([timeout,cancel]):timeout});
   const result:unknown=await response.json();
   if(!response.ok||!isObject(result)) throw Error(isObject(result)&&typeof result.error==="string"?result.error:"The request failed. Try again when online.");
   return result;
