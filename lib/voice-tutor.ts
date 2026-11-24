@@ -14,6 +14,22 @@ export const voiceGreeting: Record<VoiceLevel, string> = {
   B1: "Ciao! Parlami di qualcosa che vorresti imparare. Perché ti interessa?",
 };
 
+export const voiceScenarios = ["Open conversation","At a café","At school","Getting around"] as const;
+export type VoiceScenario = typeof voiceScenarios[number];
+
+export function isVoiceScenario(value:unknown):value is VoiceScenario {
+  return voiceScenarios.some(scenario=>scenario===value);
+}
+
+export function openingLine(level:VoiceLevel,scenario:VoiceScenario):string {
+  switch(scenario){
+    case "At a café": return "Buongiorno! Che cosa desideri?";
+    case "At school": return "Ciao! Qual è la tua materia preferita?";
+    case "Getting around": return "Buongiorno! Dove vuoi andare?";
+    default: return voiceGreeting[level];
+  }
+}
+
 export interface VoiceReply extends TutorReply {
   spokenItalian: string;
 }

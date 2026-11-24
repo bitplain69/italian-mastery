@@ -33,7 +33,7 @@ export async function appRequest(path:string, body?:unknown, cancel?:AbortSignal
   const response=await fetch(path,{method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
     headers:body===undefined?{}:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:cancel?AbortSignal.any([timeout,cancel]):timeout});
   const result:unknown=await response.json();
-  if(!response.ok||!isObject(result)) throw Error(isObject(result)&&typeof result.error==="string"?result.error:"The request failed. Try again when online.");
+  if(!response.ok||!isObject(result)) throw Object.assign(Error(isObject(result)&&typeof result.error==="string"?result.error:"The request failed. Try again when online."),{status:response.status});
   return result;
 }
 function latestRows(owner:string){return ordered(loadRows(owner).map(r=>r.e));}

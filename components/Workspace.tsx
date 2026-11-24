@@ -17,6 +17,7 @@ import Progress from './Progress';
 import Account from './Account';
 import Focus from './Focus';
 import Tutor from './Tutor';
+import Translator from './Translator';
 
 const descriptions:Record<string,string>={
   path:'Follow your 60-day course from first greetings to longer conversations.',
@@ -30,6 +31,7 @@ const descriptions:Record<string,string>={
   placement:'Find a starting point for your Italian studies.',
   reviews:'Revisit words as they come due and set your next review.',
   dictionary:'Keep useful words and expressions close at hand.',
+  translator:'Translate between Italian, English and Bangla.',
   tutor:'Get help with translation, school questions, and writing.',
   planner:'Fit practice and breaks into your available study time.',
   progress:'See what you’ve practised and what needs another look.',
@@ -40,6 +42,7 @@ const pageNames:Record<string,readonly [string,string]>={
   verbs:['ক্রিয়া অনুশীলন','Laboratorio dei verbi'],grammar:['ব্যাকরণ','Grammatica'],reviews:['ফ্ল্যাশকার্ড রিভিউ','Ripasso delle schede'],
   speaking:['বলা ও শোনা','Parlare e ascoltare'],reading:['পড়া ও লেখা','Leggere e scrivere'],school:['স্কুলের ইতালীয়','Italiano per la scuola'],
   exams:['পরীক্ষা','Centro esami'],tutor:['এআই শিক্ষক','Tutor IA'],planner:['পড়ার পরিকল্পনা','Piano di studio'],
+  translator:['অনুবাদক','Traduttore'],
   progress:['আমার অগ্রগতি','I miei progressi'],dictionary:['নিজের অভিধান','Dizionario personale'],settings:['সেটিংস','Impostazioni'],
   placement:['স্তর যাচাই','Test di livello'],
 };
@@ -107,7 +110,7 @@ export default function Workspace(){
       page==='path'?<Course key={page+':'+(store.user??'guest')} {...props}/>:page==='grammar'?<GrammarLibrary {...props}/>:
       ['vocabulary','verbs','reviews','dictionary'].includes(page)?<Lexicon key={page} {...props}/>:
       ['placement','school','speaking','reading','exams'].includes(page)?<Skills key={page} {...props}/>:
-      page==='tutor'?<Tutor key={store.user??'guest'} {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store} linkFailed={linkFailed}/>}</>}
+      page==='translator'?<Translator key={store.user??'guest'} save={store.save}/>:page==='tutor'?<Tutor key={store.user??'guest'} {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store} linkFailed={linkFailed}/>}</>}
     </>}
     {store.ready&&(!/^(saved|synced|up to date|local mode|opening|signed|syncing)/i.test(store.status)||page==='settings')&&<p className="sync-status" role="status">{store.user?<CloudCheck size={15}/>:<MonitorSmartphone size={15}/>} {store.status}</p>}
     </main></div>

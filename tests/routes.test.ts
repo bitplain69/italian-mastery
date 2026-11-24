@@ -226,6 +226,17 @@ describe("tutor route with a controlled AI transport",()=>{
     expect((await tutor.POST(request("tutor",{...payload,voice:{level:"A1",corrections:true}}))).status).toBe(503);
     expect(upstream).toHaveBeenCalledTimes(2);
   });
+  it("validates all three translations and does not include study history",async()=>{
+    const result={italian:"Ho fame.",english:"I am hungry.",bangla:"আমার ক্ষুধা লেগেছে।",breakdown:"fame = hunger",grammar:"Ho is present tense.",feedback:"Translated.",example:"",nextQuestion:"",uncertain:false};
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({
+      status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(result)}]}],
+    }));
+    const res=await tutor.POST(request("tutor",{mode:"Translate",translation:"bn",prompt:result.bangla,context:{currentLesson:"private"}}));
+    expect(res.status).toBe(200);
+    expect((await res.json()).reply).toEqual(result);
+    const body=JSON.parse(String(upstream.mock.calls[2][1]?.body));
+    expect(JSON.parse(body.input)).toEqual({mode:"Translate",language:"en",learnerMessage:result.bangla,sourceLanguage:"bn"});
+  });
   it("returns the validated tutor output with no fabricated performance points",async()=>{
     const result={feedback:"Aspetto can mean “I wait” or “appearance”, depending on context.",example:"Aspetto il treno.",nextQuestion:"Which use fits the example?",uncertain:false};
     upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({

@@ -45,6 +45,7 @@ test("ten mocked voice turns keep context, speak in Italian, and handle denied m
   await page.getByLabel("Level",{exact:true}).selectOption("A2");
   await page.getByLabel("Speaking speed").selectOption("0.65");
   await page.getByLabel("I agree to use these services for this conversation").check();
+  await page.getByRole("checkbox",{name:"Automatic turns"}).uncheck();
   await page.getByRole("button",{name:"Start conversation"}).click();
   for(let i=1;i<=10;i++){
     await page.getByRole("button",{name:"Speak Italian"}).click();

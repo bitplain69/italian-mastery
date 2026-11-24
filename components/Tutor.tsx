@@ -27,7 +27,7 @@ export default function Tutor({records,save}:PageProps){
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const [provider,setProvider]=useState('');
   const [voiceAvailable,setVoiceAvailable]=useState(false);
-  const [showVoice,setShowVoice]=useState(false);
+  const [showVoice,setShowVoice]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#tutor?voice=1");
   const [engine,setEngine]=useState<'built-in'|'ai'>('built-in');
   const [mode,setMode]=useState<TutorMode>('Explain');
   const [input,setInput]=useState('');
