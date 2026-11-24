@@ -17,6 +17,7 @@ import Skills from './Skills';
 import Progress from './Progress';
 import Account from './Account';
 import Focus from './Focus';
+import {TeacherContext,type TeachingContext} from "./TeacherContext";
 import Tutor from './Tutor';
 import Translator from './Translator';
 
@@ -60,6 +61,14 @@ export default function Workspace(){
   const [offline,setOffline]=useState(false);
   const [linkFailed,setLinkFailed]=useState(false);
   const menu=useRef<HTMLDialogElement>(null);
+  const teacher=useRef<HTMLDialogElement>(null);
+  const [teacherMounted,setTeacherMounted]=useState(false);
+  const [teaching,setTeaching]=useState<TeachingContext>();
+  function openTeacher(context?:TeachingContext){
+    setTeaching(context);
+    setTeacherMounted(true);
+    teacher.current?.showModal();
+  }
   const mobileShortcuts=[
     {id:'dashboard',names:['Home','হোম','Inizio'],Icon:House},
     {id:'path',names:['Path','পাঠ','Percorso'],Icon:Route},
@@ -73,7 +82,7 @@ export default function Workspace(){
       setLinkFailed(true);
       window.history.replaceState(window.history.state,"","#settings");
     }
-    const update=()=>{setPage(route());menu.current?.close();window.scrollTo(0,0);main.current?.focus({preventScroll:true});};
+    const update=()=>{setPage(route());menu.current?.close();teacher.current?.close();window.scrollTo(0,0);main.current?.focus({preventScroll:true});};
     const connection=()=>setOffline(!navigator.onLine);
     window.addEventListener('hashchange',update);window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();
     const interval=setInterval(()=>setNow(new Date()),60000);
@@ -96,12 +105,12 @@ export default function Workspace(){
     <div className="brand-row"><a href="#dashboard" className="brand" aria-label="Italian Mastery AI dashboard" onClick={()=>menu.current?.close()}><span className="brand-symbol"><BookOpen size={24}/></span><span>Italian Mastery <small>AI</small></span></a>{mobile&&<button aria-label="Close navigation" className="icon-only" onClick={()=>menu.current?.close()}><X size={20}/></button>}</div>
     <div className="side-links"><nav aria-label={mobile?'Mobile navigation':'Main navigation'}>{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-title">{label(group.title,...groupNames[group.title])}</div>{group.items.map(({id,icon:Icon,label})=><a key={id} href={'#'+id} aria-current={page===id?'page':undefined} className={page===id?'active':''} onClick={()=>menu.current?.close()}><Icon size={19} strokeWidth={1.7}/>{languageLabel(language,label,...pageNames[id])}</a>)}</div>)}</nav></div>
     <div className="profile"><span className="profile-mark"><CircleUserRound size={27}/></span><div><strong>{store.user?'My account':'Local learner'}</strong><small>{store.user?'Cloud account':'On this device'}</small></div><a aria-label="Account settings" href="#settings"><ChevronRight size={17}/></a></div></>;
-  return <LanguageContext.Provider value={language}><div className="workspace">
+  return <LanguageContext.Provider value={language}><TeacherContext.Provider value={openTeacher}><div className="workspace">
     <a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();main.current?.focus();}}>Skip to content</a>
     <aside className="sidebar">{nav(false)}</aside>
     <dialog ref={menu} className="mobile-drawer" aria-label="Navigation" onClick={e=>{if(e.target===menu.current)menu.current.close();}}><div className="drawer-inner">{nav(true)}</div></dialog>
     <div className="workspace-body"><header className="topbar"><div className="crumb"><button aria-label="Open navigation" className="mobile-trigger icon-only" onClick={()=>menu.current?.showModal()}><Menu size={22}/></button><Compass size={18} className="crumb-icon"/><span>{label('Study space','পড়ার জায়গা','Spazio di studio')}</span><ChevronRight size={14}/><strong>{currentName}</strong></div>
-      <div className="top-actions"><label className="language-switch"><span className="language-switch-label">{label('Study language','পড়ার ভাষা','Lingua di studio')}</span>{' '}
+      <div className="top-actions"><button className="secondary teacher-launch" type="button" onClick={()=>openTeacher()}><MessageSquare size={18} aria-hidden="true"/><span>AI Teacher</span></button><label className="language-switch"><span className="language-switch-label">{label('Study language','পড়ার ভাষা','Lingua di studio')}</span>{' '}
       <select value={language} disabled={!store.ready} onChange={event=>store.save('setting','language',{value:event.target.value})}>
         {Object.entries(languageLabels).map(([value,name])=><option value={value} key={value}>{name}</option>)}
       </select></label><span className="mode"><span className="mode-dot"/>{offline?'Offline':store.user?'Cloud account':'Local mode'}</span><Focus records={store.records}/></div>
@@ -125,5 +134,9 @@ export default function Workspace(){
         <Menu size={20} aria-hidden="true"/><span>{label('More','আরও','Altro')}</span>
       </button>
     </nav>
-    </div></LanguageContext.Provider>;
+    <dialog ref={teacher} aria-label="AI Teacher" className="teacher-panel">
+      <div className="teacher-panel-top"><strong>AI Teacher</strong><button className="icon-only" type="button" aria-label="Close AI Teacher" onClick={()=>teacher.current?.close()}><X size={22}/></button></div>
+      {teacherMounted&&<Tutor compact teaching={teaching} key={store.user??'guest'} {...props}/>}
+    </dialog>
+    </div></TeacherContext.Provider></LanguageContext.Provider>;
 }

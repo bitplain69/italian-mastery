@@ -2,6 +2,9 @@
 
 import {useEffect,useRef,useState} from "react";
 import {ArrowRight, BookOpen, Check, Headphones, MessageCircle} from "lucide-react";
+import VisualLesson from "./VisualLesson";
+import {visualLessons} from "../data/visual-course";
+import {AskTeacher} from "./TeacherContext";
 import {curriculum,type CurriculumUnit} from "../data/cefr";
 import {useLearningLanguage} from "./LearningLanguage";
 import type {PageProps} from "../lib/types";
@@ -65,9 +68,10 @@ function Unit({unit,records,save}: {unit:CurriculumUnit} & Pick<PageProps,"recor
       {(language==="bn"||language==="both")&&<p lang="bn">{unit.rule.bn}</p>}
       {(language==="it"||language==="both")&&<p lang="it">{unit.rule.it}</p>}
       <p lang="it"><strong>{unit.rule.example}</strong></p>
+      <AskTeacher lesson={{question:"Explain this grammar example: "+unit.rule.example,focus:unit.rule.it}}/>
       <h3>Key expressions</h3>
       <dl className="stack cefr-words">{unit.words.map(([it,en,bn])=><div key={it}>
-        <dt lang="it">{it}</dt><dd>{en} · <span lang="bn">{bn}</span></dd>
+        <dt lang="it">{it}</dt><dd><details><summary>Meaning and usage</summary><p>{en} · <span lang="bn">{bn}</span></p><AskTeacher lesson={{question:"How do I use the Italian expression "+it+"?"}}/></details></dd>
       </div>)}</dl>
     </section>
     <section className="panel stack">
@@ -118,7 +122,9 @@ function Unit({unit,records,save}: {unit:CurriculumUnit} & Pick<PageProps,"recor
 
 export default function Curriculum({records,save}:PageProps){
   const [index,setIndex]=useState(1);
+  const [lessonId,setLessonId]=useState<string>();
   const active:CurriculumUnit=curriculum[index];
+  const visual=visualLessons.filter(item=>item.level===active.id);
   return <div className="stack">
     <section className="panel stack">
       <h2 className="row"><BookOpen size={22}/> Pre-A1 to C2</h2>
@@ -127,12 +133,18 @@ export default function Curriculum({records,save}:PageProps){
         {curriculum.map((unit,i)=>{
           const passed=records.some(event=>event.kind==="cefr-checkpoint"&&event.key===unit.id&&event.data.passed===true);
           return <button className="course-option" type="button" key={unit.id} aria-pressed={index===i}
-            onClick={()=>setIndex(i)}>{unit.title}{passed&&<Check size={16} aria-label="Checkpoint passed"/>}</button>;
+            onClick={()=>{setIndex(i);setLessonId(undefined);}}>{unit.title}{passed&&<Check size={16} aria-label="Checkpoint passed"/>}</button>;
         })}
       </div>
       <p><strong>{index>3?"Pilot unit":"Practice unit"}</strong> · {active.next}</p>
       <a href="#path">Open the original 60-day course</a>
     </section>
+    {visual.length>0&&<section className="panel stack">
+      <h2>Visual chapters</h2>
+      <div className="course-options">{visual.map(item=><button className="course-option" type="button" key={item.id}
+        aria-pressed={lessonId===item.id} onClick={()=>setLessonId(item.id)}>{item.title}</button>)}</div>
+      {lessonId&&<VisualLesson key={lessonId} id={lessonId} records={records} save={save}/>}
+    </section>}
     <Unit key={active.id} unit={active} records={records} save={save}/>
   </div>;
 }

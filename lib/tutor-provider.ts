@@ -10,9 +10,9 @@ export function tutorProvider(){
       url:'https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/v1/chat/completions',
       model:'@cf/qwen/qwen3.8-27b'} as const;
   }
-  // Retain any previously configured OpenAI integration. No key is bundled.
+  // Optional future provider. A key alone does not opt into paid requests.
   const key=process.env.OPENAI_API_KEY?.trim();
-  if((!selected||selected==='openai')&&key){
+  if(selected==='openai'&&process.env.OPENAI_TUTOR_ENABLED==='true'&&key){
     return {name:'OpenAI',kind:'openai',key,url:'https://api.openai.com/v1/responses',
       model:process.env.OPENAI_MODEL||'gpt-4.1-mini'} as const;
   }

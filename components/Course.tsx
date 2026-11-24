@@ -1,5 +1,6 @@
 'use client';
 
+import {AskTeacher} from './TeacherContext';
 import ExplainThis from './ExplainThis';
 import { useEffect, useRef, useState } from 'react';
 import {courseBangla} from '../data/courseBangla';
@@ -63,6 +64,12 @@ function Overview({ lesson, prior, records, save, start, legacy, resuming }: {
     <div className="panel stack">
       <div className="eyebrow">Italian in context</div>
       <p className="course-lead" lang="it">{lesson.italian}</p>
+      <details><summary>Explore the Italian words</summary>
+        <div className="course-gloss">{lesson.chunks.map((part,i)=><details key={part.it+":"+i}>
+          <summary lang="it">{part.it}</summary><p>{part.en}</p>
+          <AskTeacher lesson={{question:"Explain the Italian expression "+part.it,focus:lesson.rule}}/>
+        </details>)}</div>
+      </details>
       <Guidance en={lesson.english} bn={bangla.example}/>
       {language!=='it'&&<details><summary>{label('Word by word (English)','শব্দে শব্দে (ইংরেজি)','Parola per parola')}</summary>
         <div className="course-gloss">{lesson.chunks.map((part,i) => <div key={i}><strong lang="it">{part.it}</strong><small>{part.en}</small></div>)}</div>

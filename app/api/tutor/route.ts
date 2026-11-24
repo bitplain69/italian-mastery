@@ -71,7 +71,7 @@ export async function POST(req:Request) {
     const language=isLearningLanguage(b.language)?b.language:"en";
     const input=JSON.stringify({mode:b.mode,language,learnerMessage:b.prompt.trim(),...(voice?{
       voice:{level:voice.level,corrections:voice.corrections,scenario:voice.scenario,opening:openingLine(voice.level,voice.scenario),recentTurns:voiceHistory(voice.history)},
-    }:translation?{sourceLanguage:translation}:{context:safeContext})});
+    }:translation?{sourceLanguage:translation}:{context:safeContext,detail:b.detailed===true?"Explain the rule, when and why it applies, common mistakes and a worked example.":"concise"})});
     const schema=voice?{
       ...responseSchema,
       properties:{...responseSchema.properties,spokenItalian:{type:"string"}},

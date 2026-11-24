@@ -22,6 +22,8 @@ beforeEach(()=>{
   vi.stubGlobal("fetch",upstream);
   vi.stubEnv("SUPABASE_URL","https://db.example.test");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY","example-publishable");
+  vi.stubEnv("TUTOR_PROVIDER","openai");
+  vi.stubEnv("OPENAI_TUTOR_ENABLED","true");
   vi.stubEnv("OPENAI_API_KEY","example-provider-key");
   vi.stubEnv("TUTOR_ALLOWED_EMAILS",learner.email);
 });
@@ -165,6 +167,11 @@ describe("sync route with a controlled database transport",()=>{
 });
 describe("tutor route with a controlled AI transport",()=>{
   const body={mode:"Translate",prompt:"What does “aspetto” mean?"};
+  it("does not enable the separately billed provider from a key alone",async()=>{
+    vi.stubEnv("OPENAI_TUTOR_ENABLED","false");
+    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"unconfigured"});
+    expect(upstream).not.toHaveBeenCalled();
+  });
   it("reports unconfigured tutoring explicitly",async()=>{
     vi.stubEnv("OPENAI_API_KEY","");
     expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"unconfigured"});

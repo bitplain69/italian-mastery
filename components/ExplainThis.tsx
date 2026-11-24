@@ -1,5 +1,9 @@
 'use client';
 
+import {AskTeacher} from './TeacherContext';
+import {lessons} from '../data/course';
+import {grammarLibrary} from '../data/grammarLibrary';
+import {exerciseFor} from '../lib/course-practice';
 import {useState} from 'react';
 import {MessageCircleQuestion} from 'lucide-react';
 import {explain,explanationActions,type ExplainRef,type ExplanationAction} from '../lib/built-in-tutor';
@@ -13,11 +17,12 @@ export default function ExplainThis({source,answer}:{source:ExplainRef;answer?:s
   const [action,setAction]=useState<ExplanationAction>('simple');
   const [response,setResponse]=useState('');
   const [checked,setChecked]=useState(false);
+  const topic=source.kind==='lesson'?'lesson '+source.day+' · '+lessons[source.day-1]?.title:source.kind==='practice'?exerciseFor(source.id)?.prompt:source.kind==='grammar'?grammarLibrary.find(item=>item.id===source.id)?.title.it:('id' in source?source.id:undefined);
   const result=open?explain(source,action,language,answer):null;
   return <div className="explain-box stack">
-    <button type="button" className="secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>
+    <div className="row"><button type="button" className="secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <MessageCircleQuestion size={16} aria-hidden="true"/> {label('Explain this','এটা বুঝিয়ে দাও','Spiega questo')}
-    </button>
+    </button><AskTeacher lesson={{question:topic?"Help me with: "+topic:"Help me understand this Italian question.",answer}}/></div>
     {result&&<>
       <label className="stack">{label('Explanation type','ব্যাখ্যার ধরন','Tipo di spiegazione')}
         <select className="field" value={action} onChange={event=>{setAction(event.target.value as ExplanationAction);setResponse('');setChecked(false);}}>

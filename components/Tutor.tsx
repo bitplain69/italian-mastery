@@ -10,6 +10,7 @@ import {curriculum} from "../data/cefr";
 import {lessons} from "../data/course";
 import {matches} from "../lib/review";
 import type {PageProps,StudyEvent} from "../lib/types";
+import type {TeachingContext} from "./TeacherContext";
 import VoiceTutor from "./VoiceTutor";
 import {languageLabel,useLearningLanguage} from "./LearningLanguage";
 
@@ -36,7 +37,7 @@ function curriculumPractice(records:StudyEvent[]){
       : `Role-play this ${unit.title} task with me in Italian: ${unit.speaking} Ask one question at a time. After I answer, help me with: ${unit.criteria.join(" ")}`};
 }
 
-export default function Tutor({records,save}:PageProps){
+export default function Tutor({records,save,compact=false,teaching}:PageProps&{compact?:boolean;teaching?:TeachingContext}){
   const language=useLearningLanguage();
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const [provider,setProvider]=useState('');
@@ -46,6 +47,10 @@ export default function Tutor({records,save}:PageProps){
   const [mode,setMode]=useState<TutorMode>(()=>curriculumPractice(records)?.mode??'Explain');
   const [input,setInput]=useState(()=>curriculumPractice(records)?.prompt??'');
   const [busy,setBusy]=useState(false);
+  const [detailed,setDetailed]=useState(false);
+  const [remember,setRemember]=useState(true);
+  const request=useRef<AbortController|null>(null);
+  useEffect(()=>()=>request.current?.abort(),[]);
   const [status,setStatus]=useState('');
   const [share,setShare]=useState(false);
   const [shareContext,setShareContext]=useState(false);
@@ -95,23 +100,27 @@ export default function Tutor({records,save}:PageProps){
       return;
     }
     lock.current=true;setBusy(true);
+    const controller=new AbortController();
+    request.current=controller;
     try{
-      const conversation=current.filter(e=>e.data.source===provider).slice(-4).flatMap(e=>
+      const conversation=(remember?current:[]).filter(e=>e.data.source===provider).slice(-4).flatMap(e=>
         isTutorReply(e.data.reply)?['Learner: '+e.data.prompt,'Tutor: '+e.data.reply.feedback+' '+e.data.reply.nextQuestion]:[]);
       const context={conversation,...(shareContext?{
         currentLesson:courseLesson?'Day '+courseLesson.day+' · '+courseLesson.title:'',
         mistakes:missed.map(e=>String(e.data.prompt)+' | attempt '+String(e.data.answer)+' | model '+String(e.data.expected)),
       }:{})};
-      const response=await appRequest('/api/tutor',{mode,language,prompt,context});
+      const response=await appRequest('/api/tutor',{mode,language,prompt,context,detailed},controller.signal);
+      if(controller.signal.aborted)return;
       if(!isTutorReply(response.reply))throw Error('The AI response could not be checked.');
       log(prompt,response.reply,typeof response.provider==='string'?response.provider:provider);
       setInput('');requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
     }catch{
+      if(controller.signal.aborted)return;
       const fallback=tutorAnswer(prompt,mode,language,built);
       setBuilt(fallback);log(prompt,fallback,'Built-in tutor');
       setInput(fallback.uncertain?prompt:'');setEngine('built-in');
       setStatus(label('The AI service is unavailable. The built-in tutor answered where it could.','এআই সেবা এখন পাওয়া যাচ্ছে না। সম্ভব হলে অন্তর্নির্মিত শিক্ষক উত্তর দিয়েছে।','Il servizio IA non è disponibile. Il tutor integrato ha risposto dove possibile.'));
-    }finally{lock.current=false;setBusy(false);}
+    }finally{request.current=null;lock.current=false;if(!controller.signal.aborted)setBusy(false);}
   }
   function practise(id:string){
     const source:ExplainRef={kind:'practice',id};
@@ -119,18 +128,18 @@ export default function Tutor({records,save}:PageProps){
     setBuilt(answer);
     log(label('Practise a weak topic','দুর্বল বিষয়ের অনুশীলন','Ripassa un argomento'),answer,'Built-in tutor');
   }
-  return <div className="tutor-layout">
+  return <div className={compact?"tutor-layout tutor-compact":"tutor-layout"}>
     <section className="panel stack tutor-chat">
       <div className="row"><div className="tutor-avatar"><MessageSquare size={20}/></div><div>
         <h2>{label('Italian tutor','ইতালীয় ভাষার শিক্ষক','Tutor di italiano')}</h2>
         <p className="muted">{engine==='built-in'?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider}</p>
       </div></div>
       <div className="row">
-        <button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
+        {compact?<a href="#tutor?voice=1" className="secondary">Voice conversation</a>:<button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
           {showVoice?"Back to text tutor":"Voice conversation"}
-        </button>
+        </button>}
       </div>
-      {showVoice?<VoiceTutor available={voiceAvailable}/>:<>
+      {!compact&&showVoice?<VoiceTutor available={voiceAvailable}/>:<>
       <div className="row">
         <button type="button" className="secondary" disabled={busy} onClick={()=>{setThread(crypto.randomUUID());setBuilt(undefined);setStatus('');}}>{label('New conversation','নতুন কথোপকথন','Nuova conversazione')}</button>
         {provider&&<label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>setEngine(e.target.value as 'built-in'|'ai')}>
@@ -156,12 +165,21 @@ export default function Tutor({records,save}:PageProps){
         <summary>{label('Recent saved conversations','সম্প্রতি সংরক্ষিত কথা','Conversazioni salvate')}</summary>
         <div className="stack">{older.map(event=><p key={event.id}><strong>{String(event.data.prompt)}</strong>{isTutorReply(event.data.reply)&&<> · {event.data.reply.feedback}</>}</p>)}</div>
       </details>}
+      {teaching&&<div className="lesson-context stack">
+        <strong>Current study question</strong><p>{teaching.question}</p>
+        <div className="row">
+          <button type="button" className="secondary" disabled={busy} onClick={()=>setInput([teaching.question,teaching.focus].filter(Boolean).join("\n").slice(0,2000))}>Use study context</button>
+          {teaching.answer?.trim()&&<button type="button" className="secondary" disabled={busy} onClick={()=>setInput([teaching.question,teaching.focus,"My attempt: "+teaching.answer].filter(Boolean).join("\n").slice(0,2000))}>Include my answer</button>}
+        </div>
+      </div>}
       <form className="stack" onSubmit={e=>{e.preventDefault();void send();}}>
         <label className="field">{label('Practice mode','অনুশীলনের ধরন','Tipo di pratica')}<select value={mode} disabled={busy} onChange={e=>{setMode(e.target.value as TutorMode);setBuilt(undefined);}}>
           {tutorModes.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="field">{label('Your question or answer','তোমার প্রশ্ন বা উত্তর','La tua domanda o risposta')}
           <textarea rows={3} required maxLength={mode==="Writing correction"?4000:2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
         {engine==='ai'&&<div className="stack">
+          <label><input type="checkbox" checked={detailed} onChange={e=>setDetailed(e.target.checked)}/> Give a detailed teaching explanation</label>
+          <label><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> Include recent turns from this conversation</label>
           <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Send my prompt and this AI conversation to','আমার প্রশ্ন ও এই এআই কথোপকথন পাঠাও','Invia domanda e conversazione a')} {provider}</label>
           <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>
         </div>}
@@ -173,7 +191,7 @@ export default function Tutor({records,save}:PageProps){
       </form>
       </>}
     </section>
-    <aside className="panel stack tutor-weak">
+    {!compact&&<aside className="panel stack tutor-weak">
       <h3 className="row"><GraduationCap size={20}/> {label('Practise your weak spots','যেখানে ভুল হচ্ছে','Ripassa i punti deboli')}</h3>
       {weak.length?weak.map(item=>{
         const question=exerciseFor(item.item!);
@@ -184,6 +202,6 @@ export default function Tutor({records,save}:PageProps){
       }):<p className="muted">{label('Missed vocabulary, verb and grammar topics appear here after practice.',
         'অনুশীলনের পর ভুল শব্দ, ক্রিয়া ও ব্যাকরণের বিষয় এখানে দেখা যাবে।','Dopo la pratica qui trovi gli argomenti da ripassare.')}</p>}
       {courseLesson&&<a href={'/?day='+courseLesson.day+'#path'}>{label('Open recent lesson','সাম্প্রতিক পাঠ খোলো','Apri la lezione recente')} · {courseLesson.day}</a>}
-    </aside>
+    </aside>}
   </div>;
 }

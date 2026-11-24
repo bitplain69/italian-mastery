@@ -1,0 +1,11 @@
+# Visual learning and AI Teacher
+
+The six original illustrated situations add two A1 chapters, two A2 chapters and two B1 chapters. Each includes key expressions, a trilingual dialogue, Italian audio, a grammar pattern, picture recognition and comprehension questions. Scores use the existing study-event storage. The illustrations were commissioned for this app with OpenAI image generation and are distributed as six optimized WebP tiles. They do not depict actual businesses or facilities.
+
+Learning objectives follow the [Council of Europe CEFR descriptors](https://www.coe.int/en/web/common-european-framework-reference-languages/cefr-descriptors-search), including simple requests, routine transactions, explanation of problems and negotiation. The original 60-day course and seven level units remain. B2, C1 and C2 are pilots. Pre-A1 and B2–C2 have no new illustrated chapters in this release.
+
+The Verb Academy worked example is **andare**. It compares present, completed past, past habit and future, explains auxiliary choice and word order, and saves the practice item's next review time. Other verbs keep the existing tables and drills. The original course exposes clickable glosses for authored phrases, and the illustrated lessons expose trilingual key expressions. A dictionary entry for every word and timelines for every verb are still open.
+
+**AI Teacher** opens a study drawer from the toolbar or a contextual exercise button. The draft stays editable. Including the learner answer, allowing recent chat context, and sending a prompt to the embedded provider are separate choices. The drawer offers local built-in explanations and, for an enabled account, Cloudflare Workers AI. Existing voice practice opens on its dedicated screen. The drawer maintains a chat while you move between sections on the current device, and saved study messages use the existing notebook. Production provider settings remain separate.
+
+[OpenAI’s plan-sharing documentation](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt) requires access for a private remotely hosted app. This branch does not activate that integration. The future OpenAI API path stays off behind an explicit server flag. No paid provider, new dependency, or database migration was added.

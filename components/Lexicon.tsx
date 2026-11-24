@@ -1,4 +1,5 @@
 "use client";
+import VerbAcademy from './VerbAcademy';
 import ExplainThis from './ExplainThis';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Bookmark,Volume2} from 'lucide-react';
@@ -198,6 +199,7 @@ function Verbs({records,save}:PageProps){
     :mode==='Ending'?{prompt:label('Give the infinitive group for','ক্রিয়ার মূল রূপের শ্রেণি লেখো','Indica il gruppo dell’infinito di')+' '+verb.it+'.',expected:[groupOf(verb.it),groupOf(verb.it).replace(/^-/,'')]}
     :{prompt:label('Conjugate','ক্রিয়ার রূপ লেখো','Coniuga')+' '+verb.it+' · '+personLabel(person)+' · '+title,expected:forms[person]};
   return <div className="stack">
+    {verb.it==="andare"&&<VerbAcademy records={records} save={save}/>}
     <section className="panel stack">
       <div className="row"><span className="chip">{verbs.length} {label('verbs','ক্রিয়া','verbi')}</span><span className="chip">{attempts.length} {label('attempts','চেষ্টা','tentativi')}</span></div>
       <div className="language-controls">
