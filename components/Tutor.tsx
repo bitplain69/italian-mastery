@@ -1,5 +1,6 @@
 "use client";
 
+import {chatGPT} from '../lib/chatgpt-shortcut';
 import {useEffect,useRef,useState} from "react";
 import {GraduationCap,MessageSquare,Send} from "lucide-react";
 import {appRequest} from "../lib/store";
@@ -126,6 +127,7 @@ export default function Tutor({records,save}:PageProps){
         <p className="muted">{engine==='built-in'?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider}</p>
       </div></div>
       <div className="row">
+        <a className="secondary" href={chatGPT} target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
         <button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
           {showVoice?"Back to text tutor":"Voice conversation"}
         </button>

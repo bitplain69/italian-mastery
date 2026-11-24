@@ -93,7 +93,7 @@ export default function CoursePath({records,profile,chapter,setChapter,query,set
         </section>
       </div>
       <aside className="stack path-aside">
-        <section className="panel stack">
+        <section id="personal-review" className="panel stack">
           <h3 className="path-icon-title"><RotateCcw size={19} aria-hidden="true"/>{label('Personal review','নিজের রিভিউ','Ripasso personale')}</h3>
           <p>{profile.review.length
             ? label(profile.review.length+' topics due',profile.review.length+'টি বিষয় রিভিউ করতে হবে',profile.review.length+' argomenti da ripassare')

@@ -1,8 +1,10 @@
 "use client";
 
+import AskChatGPT from './AskChatGPT';
 import {useEffect,useRef,useState} from "react";
 import {ArrowRight, BookOpen, Check, Headphones, MessageCircle} from "lucide-react";
 import {curriculum,type CurriculumUnit} from "../data/cefr";
+import {chapters} from "../data/course";
 import {useLearningLanguage} from "./LearningLanguage";
 import type {PageProps} from "../lib/types";
 
@@ -91,6 +93,7 @@ function Unit({unit,records,save}: {unit:CurriculumUnit} & Pick<PageProps,"recor
             onClick={()=>setAnswers(previous=>previous.length===step?[...previous,index]:previous)}>{answer}</button>)}</div>
         {choice!==undefined&&<div role="status" className="cefr-feedback" data-correct={choice===current.correct}>
           <strong>{choice===current.correct?"Correct":"Try this explanation"}</strong><p>{current.reason}</p>
+          <AskChatGPT question={current.prompt} answer={current.choices[choice]}/>
         </div>}
         <div className="row"><button type="button" className="btn" disabled={choice===undefined} onClick={advance}>
           {step+1===unit.questions.length?"Save checkpoint":"Next question"} <ArrowRight size={16}/></button></div>
@@ -109,6 +112,7 @@ function Unit({unit,records,save}: {unit:CurriculumUnit} & Pick<PageProps,"recor
         <button type="button" className="secondary" disabled={!draft.trim()||priorDraft?.data.text===draft.trim()}
           onClick={()=>save("cefr-writing",unit.id,{text:draft.trim()})}>
           {priorDraft?.data.text===draft.trim()&&draft.trim()?"Draft saved":"Save draft"}</button>
+        <AskChatGPT question={unit.writing} answer={draft} context={unit.rule.it}/>
         <a className="secondary" href={'#tutor?curriculum='+unit.id+'&practice=writing'}>Ask for writing feedback</a>
         <a className="secondary" href={'#tutor?curriculum='+unit.id+'&practice=speaking'}><MessageCircle size={16}/> Practise with the AI tutor</a>
       </div>
@@ -119,6 +123,7 @@ function Unit({unit,records,save}: {unit:CurriculumUnit} & Pick<PageProps,"recor
 export default function Curriculum({records,save}:PageProps){
   const [index,setIndex]=useState(1);
   const active:CurriculumUnit=curriculum[index];
+  const matching=active.id==="a1"?[0]:active.id==="a2"?[1,2]:active.id==="b1"?[2,3]:[];
   return <div className="stack">
     <section className="panel stack">
       <h2 className="row"><BookOpen size={22}/> Pre-A1 to C2</h2>
@@ -131,7 +136,14 @@ export default function Curriculum({records,save}:PageProps){
         })}
       </div>
       <p><strong>{index>3?"Pilot unit":"Practice unit"}</strong> · {active.next}</p>
-      <a href="#path">Open the original 60-day course</a>
+      {matching.length>0&&<div className="stack">
+        <h3>Course chapters</h3>
+        <div className="studio-grid">{matching.map(chapter=><a className="studio-card" key={chapter} href={`#path?chapter=${chapter}`}>
+          <span className="study-emblem"><BookOpen size={22} aria-hidden="true"/></span>
+          <strong>{chapters[chapter].title}</strong><span>{chapters[chapter].description}</span>
+        </a>)}</div>
+      </div>}
+      <a href="#path">Open the full 60-day course</a>
     </section>
     <Unit key={active.id} unit={active} records={records} save={save}/>
   </div>;

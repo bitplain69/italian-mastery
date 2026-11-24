@@ -21,13 +21,12 @@ test('a lesson explains in Bangla without changing the study language',async({pa
   await expect(page.getByRole('combobox',{name:'Study language',exact:true})).toHaveValue('en');
 });
 
-test('mobile shortcuts and the More menu navigate to study tools',async({page,isMobile})=>{
+test('mobile navigation opens the practice hub and school tools',async({page,isMobile})=>{
   test.skip(!isMobile,'The shortcut bar is shown on narrow screens.');
   await page.goto('/');
-  await page.getByRole('navigation',{name:'Study shortcuts'}).getByRole('link',{name:'Path',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Learning path',exact:true,level:1})).toBeVisible();
-  await page.getByRole('button',{name:'More study tools',exact:true}).click();
-  await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'School Italian',exact:true}).click();
+  await page.getByRole('navigation',{name:'Study shortcuts'}).getByRole('link',{name:'Practice',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Practice hub',exact:true,level:1})).toBeVisible();
+  await page.getByRole('region',{name:'Practice by skill'}).getByRole('link',{name:/School Italian/}).click();
   await expect(page.getByRole('heading',{name:'School Italian',exact:true,level:1})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

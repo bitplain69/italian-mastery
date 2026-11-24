@@ -84,7 +84,7 @@ button.secondary[aria-pressed=true]{border-color:var(--green);background:var(--t
 .bottom-study-nav{display:none}
 @media(max-width:730px){
   .workspace-body{padding-bottom:calc(4.3rem + env(safe-area-inset-bottom))}
-  .bottom-study-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:6;border-top:1px solid var(--border);background:var(--nav);padding:.2rem .25rem max(.2rem,env(safe-area-inset-bottom));}
+  .bottom-study-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:6;border-top:1px solid var(--border);background:var(--nav);padding:.2rem .25rem max(.2rem,env(safe-area-inset-bottom));}
   .bottom-study-nav a,.bottom-study-nav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.1rem;min-width:0;min-height:51px;padding:.2rem;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:.72rem;text-align:center;line-height:1.18;overflow-wrap:anywhere}
   .bottom-study-nav a[aria-current=page]{color:var(--green);background:var(--tint);font-weight:750}
 }
@@ -109,3 +109,32 @@ button.secondary[aria-pressed=true]{border-color:var(--green);background:var(--t
 .cefr-feedback{background:var(--tint);border-left:4px solid var(--green);padding:.85rem;border-radius:.55rem}
 .cefr-feedback[data-correct="false"]{border-left-color:#a56619}
 .cefr-feedback p{margin:.3rem 0 0}
+
+/* Shared surfaces for learning, review and the external tutor handoff. */
+.study-emblem{width:3rem;height:3rem;flex:none;display:grid;place-items:center;border-radius:1rem;background:var(--tint);color:var(--green)}
+.studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:.85rem}
+.studio-card{display:grid;align-content:start;gap:.45rem;background:var(--panel);border:1px solid var(--border);border-radius:1.25rem;padding:1rem;min-height:9.6rem}
+.studio-card:hover{border-color:var(--green);box-shadow:0 3px 0 var(--border)}
+.studio-card strong{color:var(--ink)}
+.studio-card>span:last-child{font-size:.88rem;color:var(--muted)}
+.practice-focus,.learn-launch{background:linear-gradient(135deg,var(--panel) 44%,var(--tint))}
+.learn-launch{margin-top:1rem}
+.lesson-finish{padding:clamp(1.2rem,5vw,3rem);background:linear-gradient(155deg,var(--tint),var(--panel) 57%)}
+.lesson-finish .study-emblem{width:3.9rem;height:3.9rem}
+.lesson-finish .practice-prompt{font-size:clamp(1.25rem,4vw,1.8rem)}
+.path-marker{position:relative;z-index:1}
+.chatgpt-dialog{margin:auto;width:min(38rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:clamp(1rem,4vw,1.6rem);border:1px solid var(--border);border-radius:1.35rem;overflow:auto}
+.chatgpt-dialog::backdrop{background:rgba(13,29,23,.62)}
+.chatgpt-dialog textarea{width:100%;resize:vertical;min-height:8rem}
+.profile-links{margin-top:1rem}
+.topbar{height:auto;min-height:calc(67px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+@media(max-width:730px){
+  .topbar{min-height:calc(56px + env(safe-area-inset-top));padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}
+  .main-content{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:2rem}
+  .bottom-study-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:.23rem;padding:.38rem max(.45rem,env(safe-area-inset-right)) calc(.38rem + env(safe-area-inset-bottom)) max(.45rem,env(safe-area-inset-left))}
+  .bottom-study-nav a{min-height:53px;border-radius:14px;font-size:.75rem}
+  .studio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chatgpt-trigger,.chatgpt-dialog :is(.btn,.secondary){min-height:44px}
+  .chatgpt-dialog textarea{font-size:16px}
+}
+.learn-launch .course-head,.chatgpt-dialog .course-head{display:flex;align-items:center;justify-content:space-between;gap:.85rem}

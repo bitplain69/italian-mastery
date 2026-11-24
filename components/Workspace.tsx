@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen, ChevronRight, CircleUserRound, CloudCheck, Compass, House, Layers3, Menu, MessageSquare, MonitorSmartphone, Route, X} from 'lucide-react';
+import {BookOpen, ChevronRight, CircleUserRound, CloudCheck, Compass, House, Layers3, Menu, MonitorSmartphone, Sparkles, X} from 'lucide-react';
 import {groups,pages} from '../lib/navigation';
 import {useLearningStore} from '../lib/store';
 import {applyTheme,preferences} from '../lib/study';
@@ -19,8 +19,11 @@ import Account from './Account';
 import Focus from './Focus';
 import Tutor from './Tutor';
 import Translator from './Translator';
+import PracticeHub from './PracticeHub';
+import InstallApp,{useInstallApp} from './InstallApp';
 
 const descriptions:Record<string,string>={
+  practice:'Choose a skill or return to your recent mistakes.',
   curriculum:'Practise a communication goal at each level, from first greetings to literary analysis.',
   path:'Follow your 60-day course from first greetings to longer conversations.',
   vocabulary:'Learn the meaning, hear the Italian, then recall it from memory.',
@@ -45,6 +48,7 @@ const pageNames:Record<string,readonly [string,string]>={
   speaking:['বলা ও শোনা','Parlare e ascoltare'],reading:['পড়া ও লেখা','Leggere e scrivere'],school:['স্কুলের ইতালীয়','Italiano per la scuola'],
   exams:['পরীক্ষা','Centro esami'],tutor:['এআই শিক্ষক','Tutor IA'],planner:['পড়ার পরিকল্পনা','Piano di studio'],
   curriculum:['ভাষার স্তর','Livelli linguistici'],
+  practice:['অনুশীলন','Esercizi'],
   translator:['অনুবাদক','Traduttore'],
   progress:['আমার অগ্রগতি','I miei progressi'],dictionary:['নিজের অভিধান','Dizionario personale'],settings:['সেটিংস','Impostazioni'],
   placement:['স্তর যাচাই','Test di livello'],
@@ -55,17 +59,18 @@ const groupNames:Record<string,readonly [string,string]>={
 function route(){const section=window.location.hash.slice(1).split('?')[0];return pages.some(p=>p.id===section)?section:'dashboard';}
 export default function Workspace(){
   const store=useLearningStore();
+  const installation=useInstallApp();
   const [page,setPage]=useState('dashboard');
   const [now,setNow]=useState<Date|null>(null);
   const [offline,setOffline]=useState(false);
   const [linkFailed,setLinkFailed]=useState(false);
   const menu=useRef<HTMLDialogElement>(null);
   const mobileShortcuts=[
-    {id:'dashboard',names:['Home','হোম','Inizio'],Icon:House},
-    {id:'path',names:['Path','পাঠ','Percorso'],Icon:Route},
-    {id:'reviews',names:['Review','রিভিউ','Ripasso'],Icon:Layers3},
-    {id:'tutor',names:['Tutor','শিক্ষক','Tutor'],Icon:MessageSquare},
-  ] as const;
+    {id:'dashboard',names:['Learn','শেখা','Impara'],Icon:House,active:['dashboard','path','curriculum','placement']},
+    {id:'practice',names:['Practice','অনুশীলন','Esercizi'],Icon:Sparkles,active:['practice','tutor','speaking','reading','grammar','verbs','vocabulary','exams','school','translator']},
+    {id:'reviews',names:['Review','রিভিউ','Ripasso'],Icon:Layers3,active:['reviews','dictionary']},
+    {id:'settings',names:['Profile','প্রোফাইল','Profilo'],Icon:CircleUserRound,active:['settings','progress','planner']},
+  ];
   const main=useRef<HTMLElement>(null);
   useEffect(()=>{
     setPage(route());setNow(new Date());
@@ -110,20 +115,17 @@ export default function Workspace(){
     {(!store.ready||!now)?<div className="opening panel" role="status"><BookOpen/> {store.status}</div>:<>
       {page!=='dashboard'&&<header className="page-heading"><span className="section-kicker"><i/>{groups.find(g=>g.items.some(i=>i.id===page))?.title??'Assessment'}</span><h1>{currentName}</h1>{(language==='en'||language==='both')&&<p>{descriptions[page]}</p>}</header>}
       {page==='dashboard'?<Dashboard {...props} now={now} lessonTitle={next.title} day={next.day}/>:
-      page==='curriculum'?<Curriculum key={store.user??'guest'} {...props}/>:page==='path'?<Course key={page+':'+(store.user??'guest')} {...props}/>:page==='grammar'?<GrammarLibrary {...props}/>:
+      page==='practice'?<PracticeHub records={store.records}/>:page==='curriculum'?<Curriculum key={store.user??'guest'} {...props}/>:page==='path'?<Course key={page+':'+(store.user??'guest')} {...props}/>:page==='grammar'?<GrammarLibrary {...props}/>:
       ['vocabulary','verbs','reviews','dictionary'].includes(page)?<Lexicon key={page} {...props}/>:
       ['placement','school','speaking','reading','exams'].includes(page)?<Skills key={page} {...props}/>:
-      page==='translator'?<Translator key={store.user??'guest'} save={store.save}/>:page==='tutor'?<Tutor key={store.user??'guest'} {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store} linkFailed={linkFailed}/>}</>}
+      page==='translator'?<Translator key={store.user??'guest'} save={store.save}/>:page==='tutor'?<Tutor key={store.user??'guest'} {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<><Account store={store} linkFailed={linkFailed}/><InstallApp installation={installation}/><div className="row profile-links"><a className="secondary" href="#progress">My progress</a><a className="secondary" href="#planner">Study planner</a></div></>}</>}
     </>}
     {store.ready&&(!/^(saved|synced|up to date|local mode|opening|signed|syncing)/i.test(store.status)||page==='settings')&&<p className="sync-status" role="status">{store.user?<CloudCheck size={15}/>:<MonitorSmartphone size={15}/>} {store.status}</p>}
     </main></div>
     <nav className="bottom-study-nav" aria-label="Study shortcuts">
-      {mobileShortcuts.map(({id,names,Icon})=><a href={'#'+id} key={id} aria-current={page===id?'page':undefined}>
+      {mobileShortcuts.map(({id,names,Icon,active})=><a href={'#'+id} key={id} aria-current={active.includes(page)?'page':undefined}>
         <Icon size={20} aria-hidden="true"/><span>{label(names[0],names[1],names[2])}</span>
       </a>)}
-      <button type="button" aria-label="More study tools" onClick={()=>menu.current?.showModal()}>
-        <Menu size={20} aria-hidden="true"/><span>{label('More','আরও','Altro')}</span>
-      </button>
     </nav>
     </div></LanguageContext.Provider>;
 }

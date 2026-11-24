@@ -1,4 +1,5 @@
 "use client";
+import AskChatGPT from './AskChatGPT';
 import { useState, useEffect, useRef } from "react";
 import { matches, type Item } from "../data/skills";
 import {writingFeedback} from "../lib/built-in-tutor";
@@ -274,6 +275,7 @@ export function Draft({
         />
       </label>
       {speak && <Dictate onText={edit} />}
+      <AskChatGPT question={prompt} answer={value}/>
       <button
         className="secondary"
         disabled={!value.trim()}

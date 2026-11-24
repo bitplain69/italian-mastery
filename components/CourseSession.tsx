@@ -1,5 +1,6 @@
 'use client';
 
+import {Trophy} from 'lucide-react';
 import ExplainThis from './ExplainThis';
 import {useRef,useState} from 'react';
 import {AudioControl} from './SkillsPractice';
@@ -186,9 +187,11 @@ export default function CourseSession({round,records,save,onClose,onRetry}:Pick<
     save('course-round-end',round.key,{round:round.id,score,possible:total,passed});
     finish(true);
   }
-  if(finished)return <section className="panel stack course-run" aria-live="polite">
+  if(finished)return <section className="panel stack course-run lesson-finish" aria-live="polite">
+    <span className="study-emblem"><Trophy size={29} aria-hidden="true"/></span>
     <h2>{unit?label('Checkpoint result','পর্যায়ের পরীক্ষার ফল','Risultato della verifica'):label('Session complete','সেশন শেষ','Sessione completata')}</h2>
     <p className="practice-prompt">{score} / {total} {label('correct','সঠিক','corrette')}</p>
+    <progress value={score} max={Math.max(1,total)} aria-label="Correct answers"/>
     {(regular||unit)&&<p>{passed?
       (unit?label('Checkpoint passed.','পর্যায়ের পরীক্ষা পাস।','Verifica superata.'):label('Lesson completed.','পাঠ সম্পন্ন।','Lezione completata.')):
       label('Review the model answers and try another session.','নমুনা উত্তরগুলো দেখে আবার অনুশীলন করো।','Rivedi le risposte e prova ancora.')}</p>}

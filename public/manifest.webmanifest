@@ -1,1 +1,40 @@
-{"id":"/","name":"Italian Mastery AI","short_name":"Italian Mastery","description":"Your personal Italian study notebook","lang":"en","start_url":"/","scope":"/","display":"standalone","background_color":"#f7f7f2","theme_color":"#214f43","icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "Italian Mastery AI",
+  "short_name": "Italian Mastery",
+  "description": "Learn, practise and review Italian in English or Bangla.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f2",
+  "theme_color": "#214f43",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Learning path",
+      "url": "/#path"
+    },
+    {
+      "name": "Practice hub",
+      "url": "/#practice"
+    },
+    {
+      "name": "Flashcard review",
+      "url": "/#reviews"
+    }
+  ]
+}

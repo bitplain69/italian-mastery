@@ -38,6 +38,12 @@ export default function Dashboard({records,save,now,lessonTitle,day}:Props){
           <a href="#path" className="hero-button"><BookOpen size={17}/>{lessons.size?'Continue learning':'Start lesson'}</a>
         </div><span className="photo-credit"><MapPin size={13}/> Manarola, Italia</span>
       </section>
+      <section className="learn-launch panel stack">
+        <div className="course-head"><div><h2>Choose your level</h2><p>From first greetings to literary analysis.</p></div>
+        <span className="study-emblem"><Compass size={23} aria-hidden="true"/></span></div>
+        <div className="row"><a className="btn" href="#curriculum">Explore Pre-A1 to C2 <ChevronRight size={17}/></a>
+          <a className="secondary" href="#practice">Practice hub</a></div>
+      </section>
       <div className="quick-study row">
         <a href="#tutor?voice=1" className="btn"><AudioLines size={19}/> Talk to the Italian tutor</a>
         <a href="#translator" className="secondary">Translate a sentence <ChevronRight size={16}/></a>

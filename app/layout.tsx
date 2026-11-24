@@ -7,7 +7,7 @@ export const metadata:Metadata = {
   icons:{icon:"/icon-192.png",apple:"/icon-192.png"},
   appleWebApp:{capable:true,title:"Italian Mastery"}
 };
-export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#214f43"};
+export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#214f43"};
 export default function RootLayout({children}:{children:React.ReactNode}){
   return <html lang="en"><body>{children}</body></html>;
 }

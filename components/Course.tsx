@@ -1,5 +1,6 @@
 'use client';
 
+import AskChatGPT from './AskChatGPT';
 import ExplainThis from './ExplainThis';
 import { useEffect, useRef, useState } from 'react';
 import {courseBangla} from '../data/courseBangla';
@@ -89,6 +90,7 @@ function Overview({ lesson, prior, records, save, start, legacy, resuming }: {
       <label className="stack">Write the idea and one Italian example.
         <textarea className="field" maxLength={1800} value={draft} onChange={e=>{setDraft(e.target.value);setSent(false);setComparison(false);}}/>
       </label>
+      <AskChatGPT question={"Help me review an Italian draft for "+lesson.title+"."} context={lesson.rule} answer={draft}/>
       {!comparison ? <button className="secondary" disabled={!draft.trim()} onClick={()=>setComparison(true)}>Compare with the model</button> :
       <div className="stack course-rubric"><Guidance en={lesson.rule} bn={bangla.rule}/><p lang="it">{lesson.italian}</p>
         <label><input type="checkbox" checked={explained} onChange={e=>{setExplained(e.target.checked);setSent(false);}}/>My explanation captures the main idea.</label>
@@ -201,7 +203,17 @@ export default function Course({page,records,save}:PageProps) {
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const grammar = page==='grammar';
   useEffect(()=>{
-    const restore=()=>{const day=getDay();setSelected(day);if(day)setChapter(Math.floor((day-1)/15));setRound(null);setSession(null);};
+    const restore=()=>{
+      const params=new URLSearchParams(window.location.hash.split("?")[1]);
+      const requested=params.get("chapter");
+      const index=requested===null?NaN:Number(requested);
+      const valid=Number.isInteger(index)&&index>=0&&index<chapters.length;
+      const day=valid||params.has("review")?null:getDay();
+      setSelected(day);
+      if(valid)setChapter(index);
+      else if(day)setChapter(Math.floor((day-1)/15));
+      setRound(null);setSession(null);
+    };
     restore();window.addEventListener('popstate',restore);
     return ()=>window.removeEventListener('popstate',restore);
   },[page]);
@@ -209,9 +221,14 @@ export default function Course({page,records,save}:PageProps) {
     setSelected(day);setRound(null);setSession(null);
     if(day)setChapter(Math.floor((day-1)/15));
     const url=new URL(window.location.href);
+    if(url.hash.startsWith("#path?"))url.hash="#path";
     if(day)url.searchParams.set('day',String(day)); else url.searchParams.delete('day');
     window.history.replaceState(null,'',url);
   }
+  useEffect(()=>{
+    if(selected||session||!window.location.hash.includes("?review=1"))return;
+    document.getElementById("personal-review")?.scrollIntoView({block:"center"});
+  },[selected,session]);
   const completed=completedLessons(records);
   const lesson=selected ? lessons[selected-1] : undefined;
   const chapterData=chapters[chapter];

@@ -1,4 +1,5 @@
 'use client';
+import ChatGPTSettings from './ChatGPTSettings';
 import {useEffect, useRef, useState} from 'react';
 import type {FormEvent, ChangeEvent} from 'react';
 import type {PageProps, StudyEvent} from '../lib/types';
@@ -144,6 +145,7 @@ function Settings({records,save,restore}:Props) {
       {themeNotice && (themeNotice===config.theme || themeNotice.startsWith('Could not')) && <p role="status">{themeNotice===config.theme ? 'Theme saved.' : themeNotice}</p>}
     </section>
     <StudyForm records={records} save={save}/>
+    <ChatGPTSettings/>
     <section className="panel stack"><h2>Back up your learning</h2><p>Your backup includes this profile’s activity, dictionary, notes and settings. Keep the file somewhere private. Restoring a backup adds missing records to your current profile.</p>
       <div><button type="button" className="btn secondary" onClick={()=>{try{download(records);setMessage('Backup download requested.');}catch{setMessage('The browser could not start the download.');}}}>Download backup</button></div>
       {restore && <label className="study-control">Restore a backup<input className="field" type="file" accept="application/json,.json" onChange={readBackup}/></label>}
