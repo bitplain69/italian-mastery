@@ -6,9 +6,10 @@ import {appRequest} from "../lib/store";
 import {isTutorReply,tutorModes,type TutorMode} from "../lib/tutor-format";
 import {explain,tutorAnswer,type BuiltReply,type ExplainRef} from "../lib/built-in-tutor";
 import {adaptiveProfile,exerciseFor} from "../lib/course-practice";
+import {curriculum} from "../data/cefr";
 import {lessons} from "../data/course";
 import {matches} from "../lib/review";
-import type {PageProps} from "../lib/types";
+import type {PageProps,StudyEvent} from "../lib/types";
 import VoiceTutor from "./VoiceTutor";
 import {languageLabel,useLearningLanguage} from "./LearningLanguage";
 
@@ -22,6 +23,19 @@ const examples:Record<TutorMode,string>={
   "Guided practice":"Help me with lesson 7.",
 };
 
+function curriculumPractice(records:StudyEvent[]){
+  if(typeof window==="undefined")return null;
+  const params=new URLSearchParams(window.location.hash.split("?")[1]);
+  const unit=curriculum.find(item=>item.id===params.get("curriculum"));
+  if(!unit)return null;
+  const writing=params.get("practice")==="writing";
+  const draft=writing?records.findLast(event=>event.kind==="cefr-writing"&&event.key===unit.id)?.data.text:undefined;
+  return {mode:(writing?"Writing correction":"Conversation") as TutorMode,
+    prompt:writing
+      ? `Help me revise this ${unit.title} Italian writing task. Prompt: ${unit.writing} Assess: ${unit.criteria.join(" ")}. Here is my draft:\n${typeof draft==="string"?draft:""}`
+      : `Role-play this ${unit.title} task with me in Italian: ${unit.speaking} Ask one question at a time. After I answer, help me with: ${unit.criteria.join(" ")}`};
+}
+
 export default function Tutor({records,save}:PageProps){
   const language=useLearningLanguage();
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
@@ -29,8 +43,8 @@ export default function Tutor({records,save}:PageProps){
   const [voiceAvailable,setVoiceAvailable]=useState(false);
   const [showVoice,setShowVoice]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#tutor?voice=1");
   const [engine,setEngine]=useState<'built-in'|'ai'>('built-in');
-  const [mode,setMode]=useState<TutorMode>('Explain');
-  const [input,setInput]=useState('');
+  const [mode,setMode]=useState<TutorMode>(()=>curriculumPractice(records)?.mode??'Explain');
+  const [input,setInput]=useState(()=>curriculumPractice(records)?.prompt??'');
   const [busy,setBusy]=useState(false);
   const [status,setStatus]=useState('');
   const [share,setShare]=useState(false);
@@ -53,6 +67,7 @@ export default function Tutor({records,save}:PageProps){
     appRequest('/api/tutor').then(response=>{
       if(active&&response.state==='ready'&&typeof response.provider==='string'){
         setProvider(response.provider);setVoiceAvailable(response.voice===true);
+        if(new URLSearchParams(window.location.hash.split("?")[1]).has("curriculum"))setEngine("ai");
       }
     }).catch(()=>{ /* Built-in explanations require no provider. */ });
     return ()=>{active=false;};
@@ -145,7 +160,7 @@ export default function Tutor({records,save}:PageProps){
         <label className="field">{label('Practice mode','অনুশীলনের ধরন','Tipo di pratica')}<select value={mode} disabled={busy} onChange={e=>{setMode(e.target.value as TutorMode);setBuilt(undefined);}}>
           {tutorModes.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="field">{label('Your question or answer','তোমার প্রশ্ন বা উত্তর','La tua domanda o risposta')}
-          <textarea rows={3} required maxLength={2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
+          <textarea rows={3} required maxLength={mode==="Writing correction"?4000:2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
         {engine==='ai'&&<div className="stack">
           <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Send my prompt and this AI conversation to','আমার প্রশ্ন ও এই এআই কথোপকথন পাঠাও','Invia domanda e conversazione a')} {provider}</label>
           <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>

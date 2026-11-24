@@ -104,3 +104,8 @@ button.secondary[aria-pressed=true]{border-color:var(--green);background:var(--t
 .quick-study a{min-height:44px}
 [aria-label="Sentence translator"] p,[aria-label="Voice conversation"] p{overflow-wrap:anywhere}
 @media(max-width:540px){.quick-study a{flex:1 1 100%;justify-content:center}}
+.cefr-words dt{font-weight:700}
+.cefr-words dd{margin:.2rem 0 0}
+.cefr-feedback{background:var(--tint);border-left:4px solid var(--green);padding:.85rem;border-radius:.55rem}
+.cefr-feedback[data-correct="false"]{border-left-color:#a56619}
+.cefr-feedback p{margin:.3rem 0 0}

@@ -1,6 +1,6 @@
 import {expect, test} from "@playwright/test";
 
-const sections = ["path","vocabulary","verbs","grammar","tutor","translator","speaking","reading","school","reviews","exams","progress","dictionary","settings","dashboard"];
+const sections = ["path","curriculum","vocabulary","verbs","grammar","tutor","translator","speaking","reading","school","reviews","exams","progress","dictionary","settings","dashboard"];
 
 test("all navigation links open distinct learning sections without horizontal overflow",async({page,isMobile})=>{
   test.setTimeout(90_000);

@@ -48,7 +48,8 @@ export async function POST(req:Request) {
     if(!provider||!tutorEnabled()) throw new ApiIssue(503,"The AI tutor is not configured on this site.");
     const s=await requireSession(req,cookies);
     if(!tutorAllowed(s.user.email)) throw new ApiIssue(403,"The AI tutor is available to accounts enabled by the site owner.");
-    if(typeof b.mode!=="string"||!tutorModes.some(m=>m===b.mode)||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>2000) throw new ApiIssue(400,"Choose a tutor mode and enter a question of up to 2,000 characters.");
+    const promptLimit=b.mode==="Writing correction"?4000:2000;
+    if(typeof b.mode!=="string"||!tutorModes.some(m=>m===b.mode)||typeof b.prompt!=="string"||!b.prompt.trim()||b.prompt.length>promptLimit) throw new ApiIssue(400,"Choose a tutor mode and enter a question of up to "+promptLimit.toLocaleString("en-US")+" characters.");
     const voiceRequest=b.voice;
     const voice=isObject(voiceRequest)&&isVoiceLevel(voiceRequest.level)&&typeof voiceRequest.corrections==="boolean"&&b.mode==="Conversation"?
       {level:voiceRequest.level,corrections:voiceRequest.corrections,history:voiceRequest.history,scenario:isVoiceScenario(voiceRequest.scenario)?voiceRequest.scenario:"Open conversation" as const}:undefined;

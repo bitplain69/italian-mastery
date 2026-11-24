@@ -53,6 +53,7 @@ export default function CoursePath({records,profile,chapter,setChapter,query,set
         {next&&<p>{label('Day','দিন','Giorno')} {next.day} · <strong>{next.title}</strong></p>}
         <div className="row">
           {next&&<button type="button" className="btn path-start" onClick={()=>open(next.day)}>{label('Open next lesson','পরের পাঠ খোলো','Apri la prossima lezione')}</button>}
+          <a className="hero-button" href="#curriculum">Explore Pre-A1 to C2</a>
           <span className="path-time"><Clock3 size={16} aria-hidden="true"/> 5–15 {label('min per lesson','মিনিট প্রতি পাঠ','min a lezione')}</span>
         </div>
       </div>
