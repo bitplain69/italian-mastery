@@ -161,12 +161,11 @@ export function useLearningStore(){
   },[writeEvents,feedback,user]);
   const importRecords=useCallback((items:unknown)=>writeEvents(readBackup(items)),[writeEvents]);
   const copyGuest=useCallback(()=>identity.current?writeEvents(latestRows("guest")):0,[writeEvents]);
-  const requestCode=useCallback(async(email:string)=>{await appRequest("/api/account",{action:"request",email});},[]);
-  const verifyCode=useCallback(async(email:string,code:string)=>{await appRequest("/api/account",{action:"verify",email,code});await check();},[check]);
+  const requestLink=useCallback(async(email:string)=>{await appRequest("/api/account",{action:"request",email});},[]);
   const logout=useCallback(async()=>{
     await appRequest("/api/account",{action:"logout"});
     checkSeq.current++;localStorage.removeItem(sessionKey);changeScope(null);feedback("Saved on this device");
   },[changeScope,feedback]);
-  return {records,ready,user,configured,status,save,importRecords,copyGuest,requestCode,verifyCode,logout,sync:check};
+  return {records,ready,user,configured,status,save,importRecords,copyGuest,requestLink,logout,sync:check};
 }
 export type LearningStore=ReturnType<typeof useLearningStore>;

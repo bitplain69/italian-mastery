@@ -20,9 +20,19 @@ export function tutorEnabled() {
 export function tutorAllowed(email: string) {
   return Boolean(email && process.env.TUTOR_ALLOWED_EMAILS?.split(",").some(s=>s.trim().toLowerCase()===email.toLowerCase()));
 }
+export function appOrigin(req: Request) {
+  const url = new URL(req.url);
+  // Next.js can normalize loopback hosts or use the server's listening host.
+  const host = req.headers.get("host") ?? url.host;
+  if (!/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]+)?$/i.test(host)) {
+    throw new ApiIssue(403,"Open the app and try again.");
+  }
+  const protocol = process.env.VERCEL === "1" ? "https:" : url.protocol;
+  return new URL(protocol+"//"+host).origin;
+}
 export function checkOrigin(req: Request) {
   const origin = req.headers.get("origin");
-  if (origin !== new URL(req.url).origin || !req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+  if (origin !== appOrigin(req) || !req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     throw new ApiIssue(403,"Open the app and try again.");
   }
 }
@@ -65,17 +75,23 @@ export async function service(path: string, opts: RequestInit={}, jwt?:string) {
   return fetch(config.base+path,{...opts,cache:"no-store",headers,signal:AbortSignal.timeout(14000)});
 }
 
-function getCookie(req:Request,name:string) {
+export function getCookie(req:Request,name:string) {
   return (req.headers.get("cookie")||"").split(";").map(c=>c.trim()).find(c=>c.startsWith(name+"="))?.slice(name.length+1) || "";
 }
-function cookie(req:Request,name:string,value:string,age:number) {
+function cookie(req:Request,name:string,value:string,age:number,sameSite:"Strict"|"Lax"="Strict") {
   if (!/^[\x21-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(value)) throw new ApiIssue(502,"Sign-in returned an invalid session.");
-  return name+"="+value+"; Path=/api; HttpOnly; SameSite=Strict; Max-Age="+age+
+  return name+"="+value+"; Path=/api; HttpOnly; SameSite="+sameSite+"; Max-Age="+age+
     (new URL(req.url).protocol==="https:" || process.env.VERCEL ? "; Secure" : "");
 }
 export function clearCookies(req:Request) { return ["im_access","im_refresh"].map(k=>cookie(req,k,"",0)); }
+export const verifierCookieName = "im_pkce";
+export function verifierCookie(req:Request,value:string) {
+  // The email provider redirects the browser from another site to the callback.
+  return cookie(req,verifierCookieName,value,value?3600:0,"Lax");
+}
 export function sessionCookies(req:Request,tokens:unknown) {
-  if (!isObject(tokens)||typeof tokens.access_token!=="string"||typeof tokens.refresh_token!=="string") throw new ApiIssue(502,"The sign-in response was incomplete.");
+  if (!isObject(tokens)||typeof tokens.access_token!=="string"||!tokens.access_token||
+      typeof tokens.refresh_token!=="string"||!tokens.refresh_token) throw new ApiIssue(502,"The sign-in response was incomplete.");
   return [cookie(req,"im_access",tokens.access_token,Math.max(1,Math.min(Number(tokens.expires_in)||3600,86400))),cookie(req,"im_refresh",tokens.refresh_token,60*60*24*30)];
 }
 export interface CloudUser {id:string; email:string;}
@@ -85,7 +101,7 @@ function asUser(raw:unknown):CloudUser {
   return {id:raw.id,email:raw.email};
 }
 export async function session(req:Request,cookies:string[]):Promise<Session|null> {
-  let jwt=getCookie(req,"im_access");
+  const jwt=getCookie(req,"im_access");
   if (jwt) {
     const res=await service("/auth/v1/user",{},jwt);
     if (res.ok) return {jwt,user:asUser(await res.json())};
@@ -97,8 +113,10 @@ export async function session(req:Request,cookies:string[]):Promise<Session|null
     if (![400,401,403].includes(res.status)) throw new ApiIssue(503,"Could not refresh sign-in. Try again when online.");
     cookies.push(...clearCookies(req)); return null;
   }
-  const tokens = await res.json(); cookies.push(...sessionCookies(req,tokens)); jwt=tokens.access_token;
-  return {jwt,user:asUser(tokens.user)};
+  const tokens = await res.json();
+  const user = asUser(tokens?.user);
+  cookies.push(...sessionCookies(req,tokens));
+  return {jwt:tokens.access_token,user};
 }
 export async function requireSession(req:Request,cookies:string[]) {
   const s=await session(req,cookies);

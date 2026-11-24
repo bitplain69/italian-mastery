@@ -13,22 +13,17 @@ You can use the entire built-in study course in local mode first. Guest progress
 
 1. Sign in at https://supabase.com/dashboard and create a project you control. Choose a region near you. Store your database password in a password manager.
 2. Open the SQL Editor in that project. Run the SQL file in supabase/migrations/202611230001_learning.sql once, on a new database. The migration creates per-user study events, row security policies and the tutor request quota. Review the SQL before applying it. For an existing project, apply the migration through its normal migration history.
-3. Under **Authentication**, enable the email provider and email sign-ups. Configure a production email sender (custom SMTP) to deliver codes to your users.
-4. Open the email templates for **Magic Link** and **Confirm signup**. Include the one-time-code token in both, for example:
-
-       <p>Your Italian Mastery sign-in code is <strong>{{ .Token }}</strong>.</p>
-
-   This app accepts the emailed numeric code. A template containing only a link will not provide that code.
-5. In Authentication URL configuration, set the Site URL to your final HTTPS domain.
-6. Copy your Project URL and **publishable** API key from the project's settings to the private environment settings described below. Use the publishable key with row security. The application does not need a Supabase secret key, service-role key or database password.
+3. Under **Authentication**, enable the email provider, allow sign-ups, and keep email confirmation enabled. Keep the default **Magic Link** and **Confirm signup** email templates. The default sender is suitable for testing with your Supabase team email. Supabase restricts its recipients and rate-limits sends.
+4. Copy your Project URL and **publishable** API key from the project's Connect dialog to the private environment settings described below. Use the publishable key with row security. The application does not need a Supabase secret key, service-role key or database password.
 
 ## 3. Connect Vercel
 
 1. Sign in at https://vercel.com and import your private GitHub repository. Select the project folder containing package.json, with the Next.js preset.
 2. In the project's environment variables, add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. For local development put them in .env.local using .env.example. The server reads both variables.
 3. AI tutoring is optional. To enable it, set OPENAI_API_KEY and TUTOR_ALLOWED_EMAILS on the server. The latter is a comma-separated list of learner email addresses allowed to incur AI requests. OPENAI_MODEL defaults to gpt-4.1-mini; select a model supporting structured outputs in the Responses API. API usage requires billing separate from a ChatGPT subscription. Configure your provider's spend controls before enabling the tutor.
-4. Deploy only when ready, then redeploy after changing environment variables. In Settings on the live site, enter your email and type the code from your inbox. Never paste keys, passwords or codes into a conversation.
-5. To move your existing local progress into your new account, sign in from the browser you studied in and choose **Bring device-only practice into this account**. Guest and account notebooks are separate. On a different browser or domain, export a backup from the old notebook and import it in the new account.
+4. Deploy when ready, then copy the stable production HTTPS URL. In Supabase, open **Authentication → URL Configuration** and set **Site URL** to that origin, such as `https://your-project.vercel.app`. Add `https://your-project.vercel.app/api/account/callback` under **Redirect URLs**, using your actual production origin. For local sign-in testing, also add the exact callback for the local origin you use, such as `http://localhost:3000/api/account/callback`. Use the same host in the browser and in the allowlist.
+5. In **Settings → Account & sync** on the live site, enter your email and choose **Email me a sign-in link**. Open the newest link in the same browser profile on the device where you requested it. If your email app opens an embedded browser, open the link in the browser you used to request it. Request a separate link from each device when signing in on both.
+6. To move your existing local progress into your new account, sign in from the browser and site you studied in and choose **Bring device-only practice into this account**. Guest and account notebooks are separate. On a different browser or domain, export a backup from the old notebook and import it in the new account.
 
 ## 4. Verify the real deployment
 

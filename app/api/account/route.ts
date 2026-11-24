@@ -1,4 +1,5 @@
-import {ApiIssue,clearCookies,cloudConfig,errorReply,json,readBody,service,session,sessionCookies,tutorAllowed,tutorEnabled} from "../../../lib/cloud";
+import {createHash,randomBytes} from "node:crypto";
+import {ApiIssue,appOrigin,clearCookies,cloudConfig,errorReply,json,readBody,service,session,tutorAllowed,tutorEnabled,verifierCookie} from "../../../lib/cloud";
 export const dynamic="force-dynamic";
 export async function GET(req:Request) {
   const cookies:string[]=[];
@@ -18,21 +19,22 @@ export async function POST(req:Request) {
         const r=await service("/auth/v1/logout?scope=local",{method:"POST"},s.jwt);
         if (!r.ok && r.status!==401) throw new ApiIssue(503,"Sign-out is pending. Reconnect and try again.");
       }
-      return json({ok:true},200,clearCookies(req));
+      return json({ok:true},200,[...clearCookies(req),verifierCookie(req,"")]);
     }
+    if (data.action!=="request") throw new ApiIssue(400,"Unknown account action.");
     if (typeof data.email!=="string"||data.email.length>254||!/^\S+@\S+\.\S+$/.test(data.email)) throw new ApiIssue(400,"Enter a valid email address.");
     const email=data.email.trim().toLowerCase();
-    if(data.action==="request") {
-      const r=await service("/auth/v1/otp",{method:"POST",body:JSON.stringify({email,create_user:true})});
-      if (!r.ok) throw new ApiIssue(r.status===429?429:503,r.status===429?"Wait before requesting another code.":"Email sign-in could not send a code. Check the site's email settings and try again.");
-      return json({ok:true});
-    }
-    if(data.action==="verify") {
-      if(typeof data.code!=="string"||!/^\d{6,10}$/.test(data.code)) throw new ApiIssue(400,"Enter the code from your email.");
-      const r=await service("/auth/v1/verify",{method:"POST",body:JSON.stringify({type:"email",email,token:data.code})});
-      if (!r.ok) throw new ApiIssue(r.status===429?429:r.status>=500?503:400,r.status===429?"Too many attempts. Wait before trying again.":r.status>=500?"Email sign-in is temporarily unavailable.":"This code is incorrect or has expired. Request a fresh code.");
-      return json({ok:true},200,sessionCookies(req,await r.json()));
-    }
-    throw new ApiIssue(400,"Unknown account action.");
+    const verifier=randomBytes(32).toString("base64url");
+    const challenge=createHash("sha256").update(verifier).digest("base64url");
+    const callback=new URL("/api/account/callback",appOrigin(req));
+    const params=new URLSearchParams({redirect_to:callback.href});
+    const response=await service("/auth/v1/otp?"+params,{
+      method:"POST",
+      body:JSON.stringify({email,create_user:true,code_challenge:challenge,code_challenge_method:"s256"}),
+    });
+    if (!response.ok) throw new ApiIssue(response.status===429?429:503,response.status===429?
+      "Wait before requesting another sign-in link.":
+      "Could not send a sign-in link. Check the address and try again. With Supabase’s default mailer, use a project team email.");
+    return json({ok:true},200,[verifierCookie(req,verifier)]);
   } catch(e){return errorReply(e,cookies);}
 }

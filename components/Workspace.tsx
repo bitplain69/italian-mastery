@@ -38,10 +38,15 @@ export default function Workspace(){
   const [page,setPage]=useState('dashboard');
   const [now,setNow]=useState<Date|null>(null);
   const [offline,setOffline]=useState(false);
+  const [linkFailed,setLinkFailed]=useState(false);
   const menu=useRef<HTMLDialogElement>(null);
   const main=useRef<HTMLElement>(null);
   useEffect(()=>{
     setPage(route());setNow(new Date());
+    if(window.location.hash==="#settings?auth=link-failed"){
+      setLinkFailed(true);
+      window.history.replaceState(window.history.state,"","#settings");
+    }
     const update=()=>{setPage(route());menu.current?.close();window.scrollTo(0,0);main.current?.focus({preventScroll:true});};
     const connection=()=>setOffline(!navigator.onLine);
     window.addEventListener('hashchange',update);window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();
@@ -76,7 +81,7 @@ export default function Workspace(){
       page==='path'||page==='grammar'?<Course key={page} {...props}/>:
       ['vocabulary','verbs','reviews','dictionary'].includes(page)?<Lexicon key={page} {...props}/>:
       ['placement','school','speaking','reading','exams'].includes(page)?<Skills key={page} {...props}/>:
-      page==='tutor'?<Tutor {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store}/>}</>}
+      page==='tutor'?<Tutor {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store} linkFailed={linkFailed}/>}</>}
     </>}
     {store.ready&&(!/^(saved|synced|up to date|local mode|opening|signed|syncing)/i.test(store.status)||page==='settings')&&<p className="sync-status" role="status">{store.user?<CloudCheck size={15}/>:<MonitorSmartphone size={15}/>} {store.status}</p>}
     </main></div></div>;
