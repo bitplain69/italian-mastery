@@ -38,6 +38,10 @@ export default function Dashboard({records,save,now,lessonTitle,day}:Props){
           <a href="#path" className="hero-button"><BookOpen size={17}/>{lessons.size?'Continue learning':'Start lesson'}</a>
         </div><span className="photo-credit"><MapPin size={13}/> Manarola, Italia</span>
       </section>
+      <div className="quick-study row">
+        <a href="#tutor?voice=1" className="btn"><AudioLines size={19}/> Talk to the Italian tutor</a>
+        <a href="#translator" className="secondary">Translate a sentence <ChevronRight size={16}/></a>
+      </div>
       <section className="studio"><div className="section-heading"><div><span className="section-kicker"><i/> PRACTICE</span><h2>Practice studio</h2></div></div>
         <div className="tile-grid">{practiceTiles.map(({id,icon:Icon,label,description,style})=><a href={'#'+id} className={'practice-tile '+style} key={id}>
           <span className="tile-mark"><Icon size={27} strokeWidth={1.65}/></span><div><h3>{label}</h3><p>{description}</p></div><ChevronRight className="tile-chevron" size={18}/></a>)}</div>

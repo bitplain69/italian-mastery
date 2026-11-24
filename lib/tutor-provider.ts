@@ -8,7 +8,7 @@ export function tutorProvider(){
     if(!account||!/^[a-f0-9]{32}$/i.test(account)||!key)return null;
     return {name:'Cloudflare Workers AI',kind:'workers-ai',key,
       url:'https://api.cloudflare.com/client/v4/accounts/'+account+'/ai/v1/chat/completions',
-      model:'@cf/google/gemma-4-26b-a4b-it'} as const;
+      model:'@cf/qwen/qwen3.8-27b'} as const;
   }
   // Retain any previously configured OpenAI integration. No key is bundled.
   const key=process.env.OPENAI_API_KEY?.trim();

@@ -282,9 +282,10 @@ function Dictionary({records,save}:PageProps){
   }}><label className="stack">Italian<input className="field" required maxLength={120} value={italian} onChange={event=>setItalian(event.target.value)}/></label>
   <label className="stack">English<input className="field" required maxLength={240} value={english} onChange={event=>setEnglish(event.target.value)}/></label><div><button className="btn">Add word</button></div></form></section>
   <section className="panel stack"><h2>Saved words</h2>{!list.length&&<p>Bookmark words from Vocabulary or add an entry above.</p>}{list.map(row=><div key={row.key} className="row">
-    <strong lang="it">{row.key}</strong><span>{String(row.data.english??'')}</span>
+    <strong lang="it">{String(row.data.italian??row.key)}</strong><span>{String(row.data.english??'')}</span>
+    {typeof row.data.bangla==='string'&&<span lang="bn">{row.data.bangla}</span>}
     {lookup.has(row.key)&&<a href={'#vocabulary?word='+encodeURIComponent(row.key)}>Practise</a>}
-    <button type="button" className="secondary" aria-label={'Remove '+row.key} onClick={()=>save('bookmark',row.key,{...row.data,active:false})}>Remove</button></div>)}</section></div>;
+    <button type="button" className="secondary" aria-label={'Remove '+String(row.data.italian??row.key)} onClick={()=>save('bookmark',row.key,{...row.data,active:false})}>Remove</button></div>)}</section></div>;
 }
 
 export default function Lexicon(props:PageProps){
