@@ -42,7 +42,8 @@ export default function Tutor({records,save}:PageProps){
   const [provider,setProvider]=useState('');
   const [voiceAvailable,setVoiceAvailable]=useState(false);
   const [showVoice,setShowVoice]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#tutor?voice=1");
-  const [engine,setEngine]=useState<'built-in'|'ai'>('built-in');
+  const [engine,setEngine]=useState<'built-in'|'ai'>('ai');
+  const [aiAvailability,setAiAvailability]=useState<'checking'|'ready'|'unconfigured'|'restricted'|'unavailable'>('checking');
   const [mode,setMode]=useState<TutorMode>(()=>curriculumPractice(records)?.mode??'Explain');
   const [input,setInput]=useState(()=>curriculumPractice(records)?.prompt??'');
   const [busy,setBusy]=useState(false);
@@ -65,11 +66,13 @@ export default function Tutor({records,save}:PageProps){
   useEffect(()=>{
     let active=true;
     appRequest('/api/tutor').then(response=>{
-      if(active&&response.state==='ready'&&typeof response.provider==='string'){
-        setProvider(response.provider);setVoiceAvailable(response.voice===true);
-        if(new URLSearchParams(window.location.hash.split("?")[1]).has("curriculum"))setEngine("ai");
-      }
-    }).catch(()=>{ /* Built-in explanations require no provider. */ });
+      if(!active)return;
+      if(response.state==='ready'&&typeof response.provider==='string'){
+        setProvider(response.provider);
+        setVoiceAvailable(response.voice===true);
+        setAiAvailability('ready');
+      } else setAiAvailability(response.state==='restricted'?'restricted':'unconfigured');
+    }).catch(()=>{if(active)setAiAvailability('unavailable');});
     return ()=>{active=false;};
   },[]);
   function log(prompt:string,result:BuiltReply,source:string){
@@ -77,7 +80,7 @@ export default function Tutor({records,save}:PageProps){
   }
   async function send(){
     const prompt=input.trim();
-    if(lock.current||!prompt||(engine==='ai'&&!share))return;
+    if(lock.current||!prompt||(engine==='ai'&&(aiAvailability!=='ready'||!share)))return;
     setStatus('');
     if(engine==='built-in'){
       const result=tutorAnswer(prompt,mode,language,built);
@@ -106,11 +109,9 @@ export default function Tutor({records,save}:PageProps){
       if(!isTutorReply(response.reply))throw Error('The AI response could not be checked.');
       log(prompt,response.reply,typeof response.provider==='string'?response.provider:provider);
       setInput('');requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
-    }catch{
-      const fallback=tutorAnswer(prompt,mode,language,built);
-      setBuilt(fallback);log(prompt,fallback,'Built-in tutor');
-      setInput(fallback.uncertain?prompt:'');setEngine('built-in');
-      setStatus(label('The AI service is unavailable. The built-in tutor answered where it could.','এআই সেবা এখন পাওয়া যাচ্ছে না। সম্ভব হলে অন্তর্নির্মিত শিক্ষক উত্তর দিয়েছে।','Il servizio IA non è disponibile. Il tutor integrato ha risposto dove possibile.'));
+    }catch(error){
+      const reason=error instanceof Error?error.message:'The request could not be completed.';
+      setStatus(label('The AI could not answer. Your question has been kept so you can retry. ','এআই উত্তর দিতে পারেনি। আবার চেষ্টা করার জন্য প্রশ্নটি রাখা হয়েছে। ','L’IA non ha risposto. La domanda è stata conservata per riprovare. ')+reason);
     }finally{lock.current=false;setBusy(false);}
   }
   function practise(id:string){
@@ -123,7 +124,7 @@ export default function Tutor({records,save}:PageProps){
     <section className="panel stack tutor-chat">
       <div className="row"><div className="tutor-avatar"><MessageSquare size={20}/></div><div>
         <h2>{label('Italian tutor','ইতালীয় ভাষার শিক্ষক','Tutor di italiano')}</h2>
-        <p className="muted">{engine==='built-in'?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider}</p>
+        <p className="muted">{engine==='built-in'?label('Offline reference · limited answers','অফলাইন রেফারেন্স · সীমিত উত্তর','Riferimento offline · risposte limitate'):provider||label('AI teacher','এআই শিক্ষক','Tutor IA')}</p>
       </div></div>
       <div className="row">
         <button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
@@ -133,9 +134,17 @@ export default function Tutor({records,save}:PageProps){
       {showVoice?<VoiceTutor available={voiceAvailable}/>:<>
       <div className="row">
         <button type="button" className="secondary" disabled={busy} onClick={()=>{setThread(crypto.randomUUID());setBuilt(undefined);setStatus('');}}>{label('New conversation','নতুন কথোপকথন','Nuova conversazione')}</button>
-        {provider&&<label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>setEngine(e.target.value as 'built-in'|'ai')}>
-          <option value="built-in">{label('Built-in tutor','অন্তর্নির্মিত শিক্ষক','Tutor integrato')}</option><option value="ai">AI · {provider}</option></select></label>}
+        <label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>{setEngine(e.target.value as 'built-in'|'ai');setStatus('');}}>
+          <option value="ai">{label('AI teacher','এআই শিক্ষক','Tutor IA')}{provider?' · '+provider:''}</option>
+          <option value="built-in">{label('Offline reference (limited)','অফলাইন রেফারেন্স (সীমিত)','Riferimento offline (limitato)')}</option></select></label>
       </div>
+      {engine==='ai'&&aiAvailability!=='ready'&&<p className="muted" role="status">{aiAvailability==='checking'
+        ?label('Connecting to the AI tutor…','এআই শিক্ষক সংযোগ করা হচ্ছে…','Connessione al tutor IA…')
+        :aiAvailability==='restricted'
+          ?label('This account is not enabled for AI tutoring. Sign in with an authorized account.','এই অ্যাকাউন্টে এআই শিক্ষকের অনুমতি নেই। অনুমোদিত অ্যাকাউন্টে লগইন করো।','Questo account non è abilitato per il tutor IA.')
+          :aiAvailability==='unconfigured'
+            ?label('AI tutoring is not configured on this website. The site owner must enable the Cloudflare AI provider and account access.','এই ওয়েবসাইটে এআই শিক্ষক সেটআপ করা নেই। ক্লাউডফ্লেয়ার এআই সংযোগ করতে হবে।','Il tutor IA non è configurato su questo sito.')
+            :label('Could not check the AI connection. Reload the app or try again later.','এআই সংযোগ যাচাই করা যায়নি। অ্যাপ রিলোড করো বা পরে চেষ্টা করো।','Impossibile verificare la connessione IA. Riprova più tardi.')}</p>}
       <div className="tutor-messages stack" aria-live="polite">
         {!visible.length&&<p>{label('Ask about an Italian word, a lesson, or a grammar rule. Try “Test me on essere” to practise.',
           'ইতালীয় শব্দ, পাঠ বা ব্যাকরণের নিয়ম নিয়ে প্রশ্ন করো। অনুশীলনের জন্য “Test me on essere” চেষ্টা করো।',
@@ -161,12 +170,12 @@ export default function Tutor({records,save}:PageProps){
           {tutorModes.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="field">{label('Your question or answer','তোমার প্রশ্ন বা উত্তর','La tua domanda o risposta')}
           <textarea rows={3} required maxLength={mode==="Writing correction"?4000:2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
-        {engine==='ai'&&<div className="stack">
+        {engine==='ai'&&aiAvailability==='ready'&&<div className="stack">
           <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Send my prompt and this AI conversation to','আমার প্রশ্ন ও এই এআই কথোপকথন পাঠাও','Invia domanda e conversazione a')} {provider}</label>
           <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>
         </div>}
         <div className="row">
-          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&!share)}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
+          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&(aiAvailability!=='ready'||!share))}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
           <button type="button" className="secondary" disabled={busy} onClick={()=>setInput(examples[mode])}>{label('Use example question','উদাহরণ প্রশ্ন নাও','Usa una domanda di esempio')}</button>
         </div>
         {status&&<p role="status">{status}</p>}
