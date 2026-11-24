@@ -16,10 +16,13 @@ export function cloudConfig() {
   return {base,key};
 }
 export function tutorEnabled() {
-  return Boolean(cloudConfig() && tutorProvider() && process.env.TUTOR_ALLOWED_EMAILS?.trim());
+  return Boolean(cloudConfig() && tutorProvider() && tutorEmails().length);
+}
+export function tutorEmails() {
+  return (process.env.TUTOR_ALLOWED_EMAILS??"").split(",").map(value=>value.trim().toLowerCase()).filter(Boolean);
 }
 export function tutorAllowed(email: string) {
-  return Boolean(email && process.env.TUTOR_ALLOWED_EMAILS?.split(",").some(s=>s.trim().toLowerCase()===email.toLowerCase()));
+  return Boolean(email && tutorEmails().includes(email.toLowerCase()));
 }
 export function appOrigin(req: Request) {
   const url = new URL(req.url);

@@ -16,6 +16,19 @@
 3. Redeploy the **Preview** after saving its variables. Sign in there via **Settings → Account & sync**. If Magic Link requires a new redirect, explicitly allow the chosen preview host's exact `https://…/api/account/callback` in Supabase. Keep the existing production Site URL. Open the link in the same browser that requested it.
 4. On that preview, **AI tutor → Voice conversation → Start conversation**. Confirm the data-sharing checkbox first. Your browser may use a remote speech-recognition service. The app sends the edited text and up to ten recent turns to Cloudflare per request. This speaking session is kept in the current tab and discarded when ended. Text tutoring uses the existing study notebook.
 
+### Diagnose a connection
+
+Open `/api/tutor` on the deployment you are using. This status check sends no question to Cloudflare.
+
+| Status | What to check |
+| --- | --- |
+| `unconfigured` | Check the setting names in the response against the table above. Vercel keeps **Preview** and **Production** settings separate. Saving variables affects the next deployment, so redeploy the intended environment after saving. |
+| `sign-in-required` | Open **Settings → Account & sync** on the same deployment and sign in. |
+| `restricted` | Compare that Supabase login email with `TUTOR_ALLOWED_EMAILS` for the same environment. |
+| `ready` | Send a new question from **AI Teacher** to verify that the token, model and quota actually work. |
+
+If submitting a question reports rejected credentials, check that the Workers AI token is active and scoped to the same account as `WORKERS_AI_ACCOUNT_ID`. Save the token directly in Vercel's private environment settings.
+
 Cloudflare's published Workers Free quota is 10,000 neurons per account per day. The cap resets at 00:00 UTC. The app also limits each allowed account to 30 requests per UTC day and at least four seconds between requests. Voice and text share that quota. The old Gemma model was moved to Workers Paid in July. Qwen 3.8 27B is documented in the catalog and listed in standard Workers AI pricing. Stay on Workers Free and leave paid AI Gateway disabled. The app uses a fixed model and has no automatic paid fallback. [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Current model](https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/) · [Earlier model restrictions](https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/)
 
 ## Run the live acceptance test

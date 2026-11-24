@@ -1,8 +1,8 @@
-import { ApiIssue,errorReply,json,readBody,requireSession,service,tutorAllowed,tutorEnabled } from "../../../lib/cloud";
+import { ApiIssue,cloudConfig,errorReply,json,readBody,requireSession,service,session,tutorAllowed,tutorEmails,tutorEnabled } from "../../../lib/cloud";
 import {isObject} from "../../../lib/event-format";
 import {isTutorReply,tutorModes} from "../../../lib/tutor-format";
 import {isLearningLanguage} from "../../../lib/learning-language";
-import {tutorProvider} from "../../../lib/tutor-provider";
+import {tutorProvider,tutorSetupIssues} from "../../../lib/tutor-provider";
 
 import {isVoiceLevel,isVoiceReply,isVoiceScenario,openingLine,voiceHistory} from "../../../lib/voice-tutor";
 
@@ -35,9 +35,17 @@ export async function GET(req:Request) {
   const cookies:string[]=[];
   try {
     const provider=tutorProvider();
-    if (!provider||!tutorEnabled()) return json({state:"unconfigured"});
-    const s=await requireSession(req,cookies);
-    return json(tutorAllowed(s.user.email)?{state:"ready",provider:provider.name,...(provider.kind==="workers-ai"?{voice:true}:{})}:{state:"restricted"},200,cookies);
+    if(!provider||!tutorEnabled()){
+      const settings=[
+        ...tutorSetupIssues(),
+        ...(cloudConfig()?[]:["Supabase connection"]),
+        ...(tutorEmails().length?[]:["TUTOR_ALLOWED_EMAILS"]),
+      ];
+      return json({state:"unconfigured",settings});
+    }
+    const s=await session(req,cookies);
+    if(!s)return json({state:"sign-in-required",provider:provider.name},200,cookies);
+    return json(tutorAllowed(s.user.email)?{state:"ready",provider:provider.name,...(provider.kind==="workers-ai"?{voice:true}:{})}:{state:"restricted",provider:provider.name},200,cookies);
   } catch(e){return errorReply(e,cookies);}
 }
 export async function POST(req:Request) {
@@ -71,7 +79,7 @@ export async function POST(req:Request) {
     const language=isLearningLanguage(b.language)?b.language:"en";
     const input=JSON.stringify({mode:b.mode,language,learnerMessage:b.prompt.trim(),...(voice?{
       voice:{level:voice.level,corrections:voice.corrections,scenario:voice.scenario,opening:openingLine(voice.level,voice.scenario),recentTurns:voiceHistory(voice.history)},
-    }:translation?{sourceLanguage:translation}:{context:safeContext})});
+    }:translation?{sourceLanguage:translation}:{context:safeContext,detail:b.detailed===true?"Explain the rule, when and why it applies, common mistakes and a worked example.":"concise"})});
     const schema=voice?{
       ...responseSchema,
       properties:{...responseSchema.properties,spokenItalian:{type:"string"}},
@@ -92,14 +100,21 @@ export async function POST(req:Request) {
       text:{format:{type:"json_schema",name:"italian_tutor_reply",strict:true,schema}},
     };
     const providerStart=performance.now();
-    const r=await fetch(provider.url,{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.any([req.signal,AbortSignal.timeout(40000)]),
-      headers:{Authorization:"Bearer "+provider.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const deadline=AbortSignal.timeout(40000);
+    const r=await fetch(provider.url,{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.any([req.signal,deadline]),
+      headers:{Authorization:"Bearer "+provider.key,"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .catch(()=>{throw new ApiIssue(deadline.aborted?504:502,deadline.aborted
+        ?"The AI provider took too long to respond. Please retry."
+        :"The AI provider could not be reached. Please retry.");});
     if(!r.ok) {
-      if(r.status===429) throw new ApiIssue(429,"The AI provider is currently at its limit. Try again later.");
-      throw new ApiIssue(502,"The AI provider could not answer. Your account may need a valid Workers AI token.");
+      if(r.status===429) throw new ApiIssue(429,"The AI provider has reached its request limit. Try again later.");
+      if(r.status===401||r.status===403) throw new ApiIssue(502,"The AI provider rejected the server credentials. The site owner needs to check the API token and account access.");
+      throw new ApiIssue(502,"The AI provider could not answer. Please retry.");
     }
     const providerHeaders=performance.now();
-    const response:unknown = await r.json();
+    const response:unknown = await r.json().catch(()=>{throw new ApiIssue(deadline.aborted?504:502,deadline.aborted
+      ?"The AI provider took too long to respond. Please retry."
+      :"The AI provider returned an unreadable response. Please retry.");});
     const providerDone=performance.now();
     let content:unknown;
     if(provider.kind==="workers-ai"&&isObject(response)&&Array.isArray(response.choices)){

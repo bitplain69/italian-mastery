@@ -22,6 +22,7 @@ const examples:Record<TutorMode,string>={
   "School question":"What does «Esplicita il significato allegorico della selva» ask me to do?",
   "Guided practice":"Help me with lesson 7.",
 };
+type Connection="checking"|"ready"|"unconfigured"|"sign-in-required"|"restricted"|"unavailable";
 
 function curriculumPractice(records:StudyEvent[]){
   if(typeof window==="undefined")return null;
@@ -40,13 +41,18 @@ export default function Tutor({records,save}:PageProps){
   const language=useLearningLanguage();
   const label=(en:string,bn:string,it:string)=>languageLabel(language,en,bn,it);
   const [provider,setProvider]=useState('');
+  const [connection,setConnection]=useState<Connection>('checking');
+  const [retry,setRetry]=useState(0);
   const [voiceAvailable,setVoiceAvailable]=useState(false);
   const [showVoice,setShowVoice]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#tutor?voice=1");
   const [engine,setEngine]=useState<'built-in'|'ai'>('ai');
-  const [aiAvailability,setAiAvailability]=useState<'checking'|'ready'|'unconfigured'|'restricted'|'unavailable'>('checking');
   const [mode,setMode]=useState<TutorMode>(()=>curriculumPractice(records)?.mode??'Explain');
   const [input,setInput]=useState(()=>curriculumPractice(records)?.prompt??'');
   const [busy,setBusy]=useState(false);
+  const [detailed,setDetailed]=useState(false);
+  const [remember,setRemember]=useState(true);
+  const request=useRef<AbortController|null>(null);
+  useEffect(()=>()=>request.current?.abort(),[]);
   const [status,setStatus]=useState('');
   const [share,setShare]=useState(false);
   const [shareContext,setShareContext]=useState(false);
@@ -64,64 +70,87 @@ export default function Tutor({records,save}:PageProps){
   const courseSeen=records.filter(e=>e.kind==='lesson'||e.kind==='course-round').slice(-1)[0];
   const courseLesson=courseSeen?lessons[Number(courseSeen.key)-1]:undefined;
   useEffect(()=>{
-    let active=true;
-    appRequest('/api/tutor').then(response=>{
-      if(!active)return;
-      if(response.state==='ready'&&typeof response.provider==='string'){
-        setProvider(response.provider);
-        setVoiceAvailable(response.voice===true);
-        setAiAvailability('ready');
-      } else setAiAvailability(response.state==='restricted'?'restricted':'unconfigured');
-    }).catch(()=>{if(active)setAiAvailability('unavailable');});
-    return ()=>{active=false;};
+    const check=new AbortController();
+    appRequest('/api/tutor',undefined,check.signal).then(response=>{
+      if(check.signal.aborted)return;
+      const state=response.state;
+      setProvider(typeof response.provider==='string'?response.provider:'');
+      setVoiceAvailable(state==='ready'&&response.voice===true);
+      setConnection(state==='ready'||state==='unconfigured'||state==='restricted'||state==='sign-in-required'?state:'unavailable');
+    }).catch(error=>{
+      if(!check.signal.aborted)setConnection(error?.status===401?'sign-in-required':'unavailable');
+    });
+    return ()=>check.abort();
+  },[retry]);
+  useEffect(()=>{
+    const recheck=()=>setRetry(value=>value+1);
+    window.addEventListener('online',recheck);
+    return ()=>window.removeEventListener('online',recheck);
   },[]);
+  const connectionMessage={
+    ready:'',
+    checking:label('Checking the AI connection…','এআই সংযোগ যাচাই হচ্ছে…','Verifica della connessione al tutor IA…'),
+    unconfigured:label('Online AI is unavailable because this deployment needs Cloudflare Workers AI configuration. You can still use the offline reference.','এই ওয়েবসাইটে ক্লাউডফ্লেয়ার এআই সেটআপ করা নেই। অফলাইন ব্যাখ্যা ব্যবহার করতে পারো।','Configura Cloudflare Workers AI per usare il tutor online. Puoi consultare il riferimento offline.'),
+    'sign-in-required':label('Sign in to your study account to use the AI teacher.','এআই শিক্ষক ব্যবহার করতে তোমার অ্যাকাউন্টে লগইন করো।','Accedi al tuo account per usare il tutor IA.'),
+    restricted:label('Your study account is signed in. The site owner needs to allow this email for AI tutoring.','লগইন হয়েছে। সাইটের মালিককে এই ইমেইলের জন্য এআই চালু করতে হবে।','Hai effettuato l’accesso. Il proprietario del sito deve abilitare questa email per il tutor IA.'),
+    unavailable:label('Could not check the AI connection. Check your internet connection and retry.','এআই সংযোগ যাচাই করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।','Verifica la connessione a Internet e riprova.'),
+  }[connection];
   function log(prompt:string,result:BuiltReply,source:string){
     save('tutor',mode,{prompt,reply:result,source,thread});
   }
   async function send(){
     const prompt=input.trim();
-    if(lock.current||!prompt||(engine==='ai'&&(aiAvailability!=='ready'||!share)))return;
+    if(lock.current||!prompt)return;
     setStatus('');
     if(engine==='built-in'){
       const result=tutorAnswer(prompt,mode,language,built);
       if(result.uncertain){
-        // Offline responses have finite coverage. Preserve the learner's question
-        // and guide them toward the real provider instead of showing a dead end.
         setEngine('ai');
-        setStatus(aiAvailability==='ready'
-          ?label('This question needs the real AI teacher. Your question is saved above. Accept AI data sharing and press Ask tutor to continue.','এই প্রশ্নের জন্য এআই শিক্ষক দরকার। প্রশ্নটি রাখা হয়েছে। এআই-এ পাঠানোর অনুমতি দিয়ে আবার জিজ্ঞেস করো।','Questa domanda richiede il tutor IA. La domanda è conservata. Autorizza l’invio e riprova.')
-          :label('The offline reference cannot answer this question, and the real AI is not available on this site yet. Your question is preserved. Check the AI connection message above.','অফলাইন শিক্ষক এই প্রশ্নের উত্তর দিতে পারে না এবং এআই এখন উপলব্ধ নয়। তোমার প্রশ্নটি রাখা হয়েছে।','Il riferimento offline non può rispondere e il tutor IA non è disponibile. La domanda è conservata.'));
+        if(connection!=='ready'||!share){
+          setStatus(label('This question needs the online AI teacher. Your question is still in the box.','এই প্রশ্নের জন্য অনলাইন এআই শিক্ষক দরকার। তোমার প্রশ্নটি বাক্সে আছে।','Questa domanda richiede il tutor online. Il testo è ancora nella casella.'));
+          return;
+        }
+      }else{
+        if(built?.quiz&&built.ref?.kind==='practice'){
+          const exercise=exerciseFor(built.ref.id);
+          if(exercise&&exercise.skill!=='Speaking'){
+            save('attempt','tutor/'+thread+'/'+crypto.randomUUID(),{
+              item:exercise.id,skill:exercise.skill,prompt:built.quiz.prompt,answer:prompt,
+              expected:built.quiz.answers.join(' / '),correct:matches(prompt,built.quiz.answers),
+            });
+          }
+        }
+        setBuilt(result);log(prompt,result,'Built-in tutor');setInput('');
+        requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
         return;
       }
-      if(built?.quiz&&built.ref?.kind==='practice'){
-        const exercise=exerciseFor(built.ref.id);
-        if(exercise&&exercise.skill!=='Speaking'){
-          save('attempt','tutor/'+thread+'/'+crypto.randomUUID(),{
-            item:exercise.id,skill:exercise.skill,prompt:built.quiz.prompt,answer:prompt,
-            expected:built.quiz.answers.join(' / '),correct:matches(prompt,built.quiz.answers),
-          });
-        }
-      }
-      setBuilt(result);log(prompt,result,'Built-in tutor');setInput('');
-      requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
-      return;
     }
+    if(connection!=='ready'||!share)return;
     lock.current=true;setBusy(true);
+    const controller=new AbortController();
+    request.current=controller;
     try{
-      const conversation=current.filter(e=>e.data.source===provider).slice(-4).flatMap(e=>
+      const conversation=(remember?current:[]).filter(e=>e.data.source===provider).slice(-4).flatMap(e=>
         isTutorReply(e.data.reply)?['Learner: '+e.data.prompt,'Tutor: '+e.data.reply.feedback+' '+e.data.reply.nextQuestion]:[]);
       const context={conversation,...(shareContext?{
         currentLesson:courseLesson?'Day '+courseLesson.day+' · '+courseLesson.title:'',
         mistakes:missed.map(e=>String(e.data.prompt)+' | attempt '+String(e.data.answer)+' | model '+String(e.data.expected)),
       }:{})};
-      const response=await appRequest('/api/tutor',{mode,language,prompt,context});
+      const response=await appRequest('/api/tutor',{mode,language,prompt,context,detailed},controller.signal);
+      if(controller.signal.aborted)return;
       if(!isTutorReply(response.reply))throw Error('The AI response could not be checked.');
       log(prompt,response.reply,typeof response.provider==='string'?response.provider:provider);
       setInput('');requestAnimationFrame(()=>end.current?.scrollIntoView({block:'nearest'}));
     }catch(error){
-      const reason=error instanceof Error?error.message:'The request could not be completed.';
-      setStatus(label('The AI could not answer. Your question has been kept so you can retry. ','এআই উত্তর দিতে পারেনি। আবার চেষ্টা করার জন্য প্রশ্নটি রাখা হয়েছে। ','L’IA non ha risposto. La domanda è stata conservata per riprovare. ')+reason);
-    }finally{lock.current=false;setBusy(false);}
+      if(controller.signal.aborted)return;
+      const code=error&&typeof error==='object'&&'status' in error?error.status:null;
+      if(code===401||code===403){
+        setConnection(code===401?'sign-in-required':'restricted');
+        setVoiceAvailable(false);
+      }
+      const message=error instanceof Error&&code?error.message:label('The AI request did not complete.','এআই অনুরোধটি সম্পন্ন হয়নি।','La richiesta al tutor IA non è stata completata.');
+      setStatus(message+' '+label('Your question is still in the box.','তোমার প্রশ্নটি বাক্সে আছে।','Il testo è ancora nella casella.'));
+    }finally{request.current=null;lock.current=false;if(!controller.signal.aborted)setBusy(false);}
   }
   function practise(id:string){
     const source:ExplainRef={kind:'practice',id};
@@ -133,31 +162,27 @@ export default function Tutor({records,save}:PageProps){
     <section className="panel stack tutor-chat">
       <div className="row"><div className="tutor-avatar"><MessageSquare size={20}/></div><div>
         <h2>{label('Italian tutor','ইতালীয় ভাষার শিক্ষক','Tutor di italiano')}</h2>
-        <p className="muted">{engine==='built-in'?label('Offline reference · limited answers','অফলাইন রেফারেন্স · সীমিত উত্তর','Riferimento offline · risposte limitate'):provider||label('AI teacher','এআই শিক্ষক','Tutor IA')}</p>
+        <p className="muted">{engine==='built-in'&&!showVoice?label('Built-in explanations · free and offline','অন্তর্নির্মিত ব্যাখ্যা · বিনা খরচে, অফলাইনেও','Spiegazioni integrate · gratis e offline'):provider||label('Online AI teacher','অনলাইন এআই শিক্ষক','Tutor IA online')}</p>
       </div></div>
       <div className="row">
-        <button type="button" className="secondary" aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
+        <button type="button" className="secondary" disabled={busy} aria-pressed={showVoice} onClick={()=>setShowVoice(!showVoice)}>
           {showVoice?"Back to text tutor":"Voice conversation"}
         </button>
       </div>
+      {(engine==='ai'||showVoice)&&connection!=='ready'&&<div className="stack">
+        <p className="muted" role="status">{connectionMessage}</p>
+        <div className="row">
+          {connection==='sign-in-required'&&<a href="#settings" className="secondary">{label('Open sign-in settings','লগইন সেটিংস খোলো','Apri le impostazioni di accesso')}</a>}
+          {connection!=='checking'&&<button type="button" className="secondary" onClick={()=>{setConnection('checking');setStatus('');setRetry(value=>value+1);}}>{label('Check connection again','সংযোগ আবার যাচাই করো','Verifica di nuovo')}</button>}
+        </div>
+      </div>}
       {showVoice?<VoiceTutor available={voiceAvailable}/>:<>
       <div className="row">
         <button type="button" className="secondary" disabled={busy} onClick={()=>{setThread(crypto.randomUUID());setBuilt(undefined);setStatus('');}}>{label('New conversation','নতুন কথোপকথন','Nuova conversazione')}</button>
         <label>{label('Tutor mode','শিক্ষকের ধরন','Modalità tutor')} <select disabled={busy} value={engine} onChange={e=>{setEngine(e.target.value as 'built-in'|'ai');setStatus('');}}>
-          <option value="ai">{label('AI teacher','এআই শিক্ষক','Tutor IA')}{provider?' · '+provider:''}</option>
-          <option value="built-in">{label('Offline reference (limited)','অফলাইন রেফারেন্স (সীমিত)','Riferimento offline (limitato)')}</option></select></label>
+          <option value="ai">{label('Online AI teacher','অনলাইন এআই শিক্ষক','Tutor IA online')}</option><option value="built-in">{label('Offline reference','অফলাইন ব্যাখ্যা','Riferimento offline')}</option></select></label>
       </div>
-      {engine==='ai'&&aiAvailability!=='ready'&&<p className="muted" role="status">{aiAvailability==='checking'
-        ?label('Connecting to the AI tutor…','এআই শিক্ষক সংযোগ করা হচ্ছে…','Connessione al tutor IA…')
-        :aiAvailability==='restricted'
-          ?label('This account is not enabled for AI tutoring. Sign in with an authorized account.','এই অ্যাকাউন্টে এআই শিক্ষকের অনুমতি নেই। অনুমোদিত অ্যাকাউন্টে লগইন করো।','Questo account non è abilitato per il tutor IA.')
-          :aiAvailability==='unconfigured'
-            ?label('AI tutoring is not configured on this website. The site owner must enable the Cloudflare AI provider and account access.','এই ওয়েবসাইটে এআই শিক্ষক সেটআপ করা নেই। ক্লাউডফ্লেয়ার এআই সংযোগ করতে হবে।','Il tutor IA non è configurato su questo sito.')
-            :label('Could not check the AI connection. Reload the app or try again later.','এআই সংযোগ যাচাই করা যায়নি। অ্যাপ রিলোড করো বা পরে চেষ্টা করো।','Impossibile verificare la connessione IA. Riprova più tardi.')}</p>}
       <div className="tutor-messages stack" aria-live="polite">
-        {!visible.length&&<p>{label('Ask about an Italian word, a lesson, or a grammar rule. Try “Test me on essere” to practise.',
-          'ইতালীয় শব্দ, পাঠ বা ব্যাকরণের নিয়ম নিয়ে প্রশ্ন করো। অনুশীলনের জন্য “Test me on essere” চেষ্টা করো।',
-          'Chiedi il significato di una parola o ripassa una regola. Prova «Test me on essere».')}</p>}
         {visible.map(event=>{
           if(!isTutorReply(event.data.reply))return null;
           const result=event.data.reply;
@@ -179,12 +204,14 @@ export default function Tutor({records,save}:PageProps){
           {tutorModes.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="field">{label('Your question or answer','তোমার প্রশ্ন বা উত্তর','La tua domanda o risposta')}
           <textarea rows={3} required maxLength={mode==="Writing correction"?4000:2000} value={input} disabled={busy} onChange={e=>setInput(e.target.value)} placeholder={examples[mode]}/></label>
-        {engine==='ai'&&aiAvailability==='ready'&&<div className="stack">
-          <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Send my prompt and this AI conversation to','আমার প্রশ্ন ও এই এআই কথোপকথন পাঠাও','Invia domanda e conversazione a')} {provider}</label>
+        {engine==='ai'&&connection==='ready'&&<div className="stack">
+          <label><input type="checkbox" checked={detailed} onChange={e=>setDetailed(e.target.checked)}/> Give a detailed teaching explanation</label>
+          <label><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/> Include recent turns from this conversation</label>
+          <label><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/> {label('Allow sending my question to','আমার প্রশ্ন পাঠানোর অনুমতি দাও','Autorizza l’invio della domanda a')} {provider}</label>
           <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>
         </div>}
         <div className="row">
-          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&(aiAvailability!=='ready'||!share))}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
+          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&(connection!=='ready'||!share))}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
           <button type="button" className="secondary" disabled={busy} onClick={()=>setInput(examples[mode])}>{label('Use example question','উদাহরণ প্রশ্ন নাও','Usa una domanda di esempio')}</button>
         </div>
         {status&&<p role="status">{status}</p>}

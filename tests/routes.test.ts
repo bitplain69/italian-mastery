@@ -22,6 +22,8 @@ beforeEach(()=>{
   vi.stubGlobal("fetch",upstream);
   vi.stubEnv("SUPABASE_URL","https://db.example.test");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY","example-publishable");
+  vi.stubEnv("TUTOR_PROVIDER","openai");
+  vi.stubEnv("OPENAI_TUTOR_ENABLED","true");
   vi.stubEnv("OPENAI_API_KEY","example-provider-key");
   vi.stubEnv("TUTOR_ALLOWED_EMAILS",learner.email);
 });
@@ -165,11 +167,68 @@ describe("sync route with a controlled database transport",()=>{
 });
 describe("tutor route with a controlled AI transport",()=>{
   const body={mode:"Translate",prompt:"What does “aspetto” mean?"};
+  function configureWorkersAI() {
+    vi.stubEnv("TUTOR_PROVIDER","workers-ai");
+    vi.stubEnv("WORKERS_AI_ACCOUNT_ID","a".repeat(32));
+    vi.stubEnv("WORKERS_AI_API_TOKEN","mock-provider-token");
+  }
+  it("does not enable the separately billed provider from a key alone",async()=>{
+    vi.stubEnv("OPENAI_TUTOR_ENABLED","false");
+    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"unconfigured",settings:["OPENAI_TUTOR_ENABLED"]});
+    expect(upstream).not.toHaveBeenCalled();
+  });
   it("reports unconfigured tutoring explicitly",async()=>{
     vi.stubEnv("OPENAI_API_KEY","");
-    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"unconfigured"});
+    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"unconfigured",settings:["OPENAI_API_KEY"]});
     expect((await tutor.POST(request("tutor",body))).status).toBe(503);
     expect(upstream).not.toHaveBeenCalled();
+  });
+  it("reports invalid configuration by setting name without revealing values",async()=>{
+    configureWorkersAI();
+    vi.stubEnv("WORKERS_AI_ACCOUNT_ID","mistaken-sensitive-value");
+    vi.stubEnv("TUTOR_ALLOWED_EMAILS"," , ");
+    expect(await (await tutor.GET(request("tutor",undefined,false))).json()).toEqual({
+      state:"unconfigured",settings:["WORKERS_AI_ACCOUNT_ID","TUTOR_ALLOWED_EMAILS"],
+    });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("distinguishes sign-in, account access, and a configured Cloudflare connection",async()=>{
+    configureWorkersAI();
+    const res=await tutor.GET(request("tutor",undefined,false));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({state:"sign-in-required",provider:"Cloudflare Workers AI"});
+    expect((await tutor.POST(request("tutor",body,false))).status).toBe(401);
+    upstream.mockResolvedValueOnce(reply({...learner,email:"another@example.test"})).mockResolvedValueOnce(reply(learner));
+    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"restricted",provider:"Cloudflare Workers AI"});
+    expect(await (await tutor.GET(request("tutor"))).json()).toEqual({state:"ready",provider:"Cloudflare Workers AI",voice:true});
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+  it("passes a Bangla question and recent turns to Cloudflare and returns its validated answer",async()=>{
+    configureWorkersAI();
+    const result={feedback:"Aspetto মানে আমি অপেক্ষা করি।",example:"Aspetto il treno.",nextQuestion:"",uncertain:false};
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({
+      choices:[{finish_reason:"stop",message:{content:JSON.stringify(result)}}],
+    }));
+    const conversation=["Learner: Come si dice aspettare?","Tutor: It means to wait."];
+    const res=await tutor.POST(request("tutor",{...body,language:"bn",context:{conversation},detailed:true}));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({reply:result,provider:"Cloudflare Workers AI"});
+    const [url,options]=upstream.mock.calls[2];
+    expect(String(url)).toBe("https://api.cloudflare.com/client/v4/accounts/"+"a".repeat(32)+"/ai/v1/chat/completions");
+    expect(new Headers(options?.headers).get("Authorization")).toBe("Bearer mock-provider-token");
+    const payload=JSON.parse(String(options?.body));
+    expect(JSON.parse(payload.messages[1].content)).toMatchObject({
+      language:"bn",learnerMessage:body.prompt,context:{conversation},detail:expect.stringContaining("worked example"),
+    });
+  });
+  it("describes a rejected Cloudflare token without echoing the upstream error",async()=>{
+    configureWorkersAI();
+    upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(true)).mockResolvedValueOnce(reply({
+      errors:[{message:"Sensitive upstream diagnostic"}],
+    },403));
+    const res=await tutor.POST(request("tutor",body));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({error:expect.stringContaining("rejected the server credentials")});
   });
   it("does not call the AI provider once the daily budget is exhausted",async()=>{
     upstream.mockResolvedValueOnce(reply(learner)).mockResolvedValueOnce(reply(false));

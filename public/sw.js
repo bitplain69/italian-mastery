@@ -1,5 +1,5 @@
 /* Only the public app shell is cached. Account, tutor and sync endpoints always use the network. */
-const CACHE='italian-study-2026-11-v6';
+const CACHE='italian-study-2026-11-v7';
 const BASE=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/art/manarola.webp','/fonts/NotoSansBengali-Regular.ttf','/fonts/NotoSansBengali-Bold.ttf', ...Array.from({length:6},(_,i)=>'/fonts/type'+i+'.ttf')];
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
