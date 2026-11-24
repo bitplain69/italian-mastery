@@ -1,0 +1,35 @@
+.study-form-grid,.study-metrics { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%, 11.5rem),1fr)); }
+.study-form-grid label,.study-control { display:grid; align-content:start; gap:.4rem; font-weight:600; }
+.study-form-grid .field,.study-control .field { display:block; width:100%; min-width:0; }
+.study-control { max-width:28rem; }
+.study-timeline,.study-skill-list,.study-mistakes { list-style:none; padding:0; margin:0; }
+.study-timeline li { display:grid; align-items:baseline; grid-template-columns:3.8rem minmax(0,1fr) auto; gap:1rem; padding:1rem 0; border-block-start:1px solid color-mix(in srgb,currentColor 16%, transparent); }
+.study-timeline a,.study-mistakes a { font-weight:650; text-decoration:underline; text-underline-offset:.18em; }
+.study-timeline time,.study-duration,.focus-count { font-variant-numeric:tabular-nums; }
+.study-timeline p,.study-mistakes p,.study-skill-list p { margin:.35rem 0 0; }
+.study-timeline .is-break { opacity:.85; }
+.study-duration { white-space:nowrap; font-size:.875rem; }
+.study-metric { display:grid; gap:.5rem; align-content:start; }
+.study-metric strong { font-size:clamp(1.5rem,3vw,2.25rem); line-height:1.1; }
+.study-chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:clamp(.15rem,1vw,.75rem); width:100%; }
+.study-bar-col { display:grid; gap:.5rem; justify-items:center; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.study-bar-track { height:7rem; width:min(100%,2.4rem); display:flex; align-items:flex-end; background:color-mix(in srgb,currentColor 6%,transparent); }
+.study-bar-track i { background:#43896e; width:100%; border-radius:.35rem .35rem 0 0; }
+.study-skill-list li,.study-mistakes li { padding:1rem 0; border-block-end:1px solid color-mix(in srgb,currentColor 16%, transparent); }
+.study-skill-list li:first-child,.study-mistakes li:first-child { padding-top:0; }
+.study-skill-list li:last-child,.study-mistakes li:last-child { border:0; padding-bottom:0; }
+.study-skill-list .row,.focus-dialog .row:first-child { justify-content:space-between; }
+.study-skill-list progress { margin-top:.5rem; width:100%; height:.55rem; accent-color:#42876b; }
+.study-mistakes li { display:grid; gap:.4rem; overflow-wrap:anywhere; }
+.focus-dialog:not([open]) { display:none; }
+.focus-dialog[open] { position:fixed; inset:0; margin:auto; width:min(25rem,calc(100% - 2rem)); max-height:calc(100% - 2rem); height:max-content; overflow:auto; display:grid; gap:1rem; padding:1.5rem; }
+.focus-dialog::backdrop { background:rgb(9 30 20 / .45); }
+.focus-count { font-size:3rem; font-weight:650; line-height:1; margin:1rem 0; }
+.focus-check { display:flex; align-items:center; gap:.5rem; }
+.focus-launch { display:inline-flex; align-items:center; gap:.45rem; }
+.focus-status { max-width:20rem; font-size:.875rem; }
+@media(max-width:480px) {
+  .study-timeline li { grid-template-columns:2.8rem minmax(0,1fr); gap:.55rem; }
+  .study-duration { grid-column:2; }
+  .study-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
