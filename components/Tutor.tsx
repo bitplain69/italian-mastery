@@ -84,6 +84,15 @@ export default function Tutor({records,save}:PageProps){
     setStatus('');
     if(engine==='built-in'){
       const result=tutorAnswer(prompt,mode,language,built);
+      if(result.uncertain){
+        // Offline responses have finite coverage. Preserve the learner's question
+        // and guide them toward the real provider instead of showing a dead end.
+        setEngine('ai');
+        setStatus(aiAvailability==='ready'
+          ?label('This question needs the real AI teacher. Your question is saved above. Accept AI data sharing and press Ask tutor to continue.','এই প্রশ্নের জন্য এআই শিক্ষক দরকার। প্রশ্নটি রাখা হয়েছে। এআই-এ পাঠানোর অনুমতি দিয়ে আবার জিজ্ঞেস করো।','Questa domanda richiede il tutor IA. La domanda è conservata. Autorizza l’invio e riprova.')
+          :label('The offline reference cannot answer this question, and the real AI is not available on this site yet. Your question is preserved. Check the AI connection message above.','অফলাইন শিক্ষক এই প্রশ্নের উত্তর দিতে পারে না এবং এআই এখন উপলব্ধ নয়। তোমার প্রশ্নটি রাখা হয়েছে।','Il riferimento offline non può rispondere e il tutor IA non è disponibile. La domanda è conservata.'));
+        return;
+      }
       if(built?.quiz&&built.ref?.kind==='practice'){
         const exercise=exerciseFor(built.ref.id);
         if(exercise&&exercise.skill!=='Speaking'){
