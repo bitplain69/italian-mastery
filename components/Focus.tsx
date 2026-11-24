@@ -66,7 +66,7 @@ export default function Focus({records}:{records:StudyEvent[]}) {
   return <div className="focus-tools">
     <button type="button" className="btn secondary focus-launch" aria-haspopup="dialog" onClick={show}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 2v4m6 1 2-2m-8 5v4l3 2"/></svg>
-      {timer?.end ? phase + ' · ' + format(remaining) : timer?.focused ? 'Focus controls' : 'Focus timer'}
+      <span>{timer?.end ? phase + ' · ' + format(remaining) : timer?.focused ? 'Focus controls' : 'Focus timer'}</span>
     </button>
     <dialog ref={dialog} aria-labelledby="focus-title" className="focus-dialog panel" onClose={()=>setOpen(false)}>
       <div className="row"><h2 id="focus-title">Focus timer</h2><button className="btn secondary" type="button" onClick={()=>dialog.current?.close()}>Close</button></div>

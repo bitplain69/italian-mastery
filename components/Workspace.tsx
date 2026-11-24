@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen, ChevronRight, CircleUserRound, CloudCheck, Compass, House, Layers3, Menu, MessageSquare, MonitorSmartphone, Route, X} from 'lucide-react';
+import {BookOpen, ChevronRight, CircleUserRound, CloudCheck, House, Layers3, Menu, MessageSquare, MonitorSmartphone, Route, X} from 'lucide-react';
 import {groups,pages} from '../lib/navigation';
 import {useLearningStore} from '../lib/store';
 import {applyTheme,preferences} from '../lib/study';
@@ -100,21 +100,21 @@ export default function Workspace(){
     <a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();main.current?.focus();}}>Skip to content</a>
     <aside className="sidebar">{nav(false)}</aside>
     <dialog ref={menu} className="mobile-drawer" aria-label="Navigation" onClick={e=>{if(e.target===menu.current)menu.current.close();}}><div className="drawer-inner">{nav(true)}</div></dialog>
-    <div className="workspace-body"><header className="topbar"><div className="crumb"><button aria-label="Open navigation" className="mobile-trigger icon-only" onClick={()=>menu.current?.showModal()}><Menu size={22}/></button><Compass size={18} className="crumb-icon"/><span>{label('Study space','পড়ার জায়গা','Spazio di studio')}</span><ChevronRight size={14}/><strong>{currentName}</strong></div>
+    <div className="workspace-body"><header className="topbar"><div className="crumb"><button aria-label="Open navigation" className="mobile-trigger icon-only" onClick={()=>menu.current?.showModal()}><Menu size={22}/></button><a href="#dashboard" className="italian-header"><i aria-hidden="true"/>Italian Mastery</a><ChevronRight className="crumb-divider" size={14}/><strong>{currentName}</strong></div>
       <div className="top-actions"><label className="language-switch"><span className="language-switch-label">{label('Study language','পড়ার ভাষা','Lingua di studio')}</span>{' '}
       <select value={language} disabled={!store.ready} onChange={event=>store.save('setting','language',{value:event.target.value})}>
         {Object.entries(languageLabels).map(([value,name])=><option value={value} key={value}>{name}</option>)}
       </select></label><span className="mode"><span className="mode-dot"/>{offline?'Offline':store.user?'Cloud account':'Local mode'}</span><Focus records={store.records}/></div>
     </header>
     <main id="main-content" ref={main} tabIndex={-1} className={'main-content '+(page==='dashboard'?'home':'inner-page')}>
-    {(!store.ready||!now)?<div className="opening panel" role="status"><BookOpen/> {store.status}</div>:<>
+    {(!store.ready||!now)?<div className="opening panel" role="status"><BookOpen/> {store.status}</div>:<div className="study-view" key={page}>
       {page!=='dashboard'&&<header className="page-heading"><span className="section-kicker"><i/>{groups.find(g=>g.items.some(i=>i.id===page))?.title??'Assessment'}</span><h1>{currentName}</h1>{(language==='en'||language==='both')&&<p>{descriptions[page]}</p>}</header>}
       {page==='dashboard'?<Dashboard {...props} now={now} lessonTitle={next.title} day={next.day}/>:
       page==='curriculum'?<Curriculum key={store.user??'guest'} {...props}/>:page==='path'?<Course key={page+':'+(store.user??'guest')} {...props}/>:page==='grammar'?<GrammarLibrary {...props}/>:
       ['vocabulary','verbs','reviews','dictionary'].includes(page)?<Lexicon key={page} {...props}/>:
       ['placement','school','speaking','reading','exams'].includes(page)?<Skills key={page} {...props}/>:
       page==='translator'?<Translator key={store.user??'guest'} save={store.save}/>:page==='tutor'?<Tutor key={store.user??'guest'} {...props}/>:<><Progress key={page} {...props} restore={store.importRecords}/>{page==='settings'&&<Account store={store} linkFailed={linkFailed}/>}</>}
-    </>}
+    </div>}
     {store.ready&&(!/^(saved|synced|up to date|local mode|opening|signed|syncing)/i.test(store.status)||page==='settings')&&<p className="sync-status" role="status">{store.user?<CloudCheck size={15}/>:<MonitorSmartphone size={15}/>} {store.status}</p>}
     </main></div>
     <nav className="bottom-study-nav" aria-label="Study shortcuts">

@@ -1,0 +1,164 @@
+/* The wallpaper stays still while the study content changes. */
+:root {
+  --paper: #e6ede3;
+  --panel: #f5f8f0;
+  --nav: #f1f6ed;
+  --ink: #182d24;
+  --body: #2e4237;
+  --muted: #475d50;
+  --border: #9cb0a296;
+  --green: #205843;
+  --tint: #e0ecde;
+  --accent: #a74838;
+  --forest-photo: url('/art/dolomiti-desktop.webp');
+  --forest-veil: linear-gradient(160deg, #ecf3eae8 0%, #edf3e4b0 33%, #e6ede4bc 68%, #e6ede3ef 100%);
+  --frost: #f5f8f0d9;
+  --nav-frost: #f4f8f0e5;
+  --glass-edge: #ffffffc7;
+  --glass-shadow: 0 12px 32px #18332717, inset 0 1px 0 #ffffffa0;
+}
+:root[data-theme=dark] {
+  --paper: #132a22;
+  --panel: #20372e;
+  --nav: #172f26;
+  --ink: #f2f7ed;
+  --body: #e1ede3;
+  --muted: #bed2c5;
+  --border: #6c978273;
+  --green: #afe5bf;
+  --tint: #2c4d3e;
+  --accent: #f3aa94;
+  --forest-veil: linear-gradient(155deg, #102a20dd 0%, #102820a6 38%, #081f19c4 70%, #081f19f0 100%);
+  --frost: #192f26d9;
+  --nav-frost: #162e24e5;
+  --glass-edge: #a8d3b850;
+  --glass-shadow: 0 14px 32px #04130d4c, inset 0 1px 0 #d7f7de20;
+}
+
+.workspace { isolation: isolate; }
+.workspace::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--forest-veil), var(--forest-photo) 56% 44% / cover no-repeat, var(--paper);
+}
+.italian-header {
+  display: inline-flex;
+  align-items: center;
+  gap: .48rem;
+  color: var(--ink);
+  white-space: nowrap;
+  font: 400 clamp(1rem, 2vw, 1.3rem)/1 var(--serif);
+  letter-spacing: -.03em;
+}
+.italian-header i {
+  display: inline-block;
+  flex: none;
+  width: 19px;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #168457 33.33%, #fff9ee 33.33% 66.67%, #cc5246 66.67%);
+  box-shadow: 0 0 0 1px #30463c25;
+}
+.brand-symbol { background: #1b5742; box-shadow: inset 0 1px 0 #ffffff48; }
+.brand-symbol::after { background: #f38f7b; }
+.brand-row { border-bottom: 1px solid var(--glass-edge); }
+.topbar { padding-top: env(safe-area-inset-top); }
+.crumb > strong, .crumb-divider { color: var(--muted); }
+.topbar .language-switch select { border-radius: 999px; }
+.nav-group a { border-radius: 12px; }
+.nav-group a.active { box-shadow: inset 0 0 0 1px var(--border); }
+
+.sidebar, .topbar, .bottom-study-nav, .mobile-drawer[open] {
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+  .sidebar, .topbar, .bottom-study-nav, .mobile-drawer[open] {
+    background: var(--nav-frost);
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    backdrop-filter: blur(18px) saturate(125%);
+  }
+  .panel, .practice-tile, .word-card, .placement-card, .placed-note {
+    background: var(--frost);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+.panel, .practice-tile, .word-card, .placement-card, .placed-note {
+  border: 1px solid var(--glass-edge);
+  border-radius: 19px;
+  box-shadow: var(--glass-shadow);
+}
+.word-card::after { display: none; }
+.word-card .word-meaning, .word-card .word-example { color: var(--body); }
+.word-card .word-label > span, .word-card .word-meaning span, .word-card .word-example span {
+  color: var(--muted);
+}
+.placement-card { color: var(--body); }
+.placement-card h3, .placement-card a, .placement-card button { color: var(--ink); }
+.lesson-hero {
+  min-height: clamp(258px, 32vw, 390px);
+  border: 1px solid #e9fce590;
+  border-radius: 25px;
+  background: #173d31;
+  box-shadow: 0 15px 42px #14322637;
+}
+.hero-photo { inset: 0; background: var(--forest-photo) 59% 52% / cover no-repeat; }
+.hero-shade {
+  background: linear-gradient(90deg, #0b241beb, #102d24bd 40%, #15382930 85%),
+    linear-gradient(0deg, #0f251a85, transparent 44%);
+}
+.hero-content h2 { font-size: clamp(2.2rem, 4vw, 3.65rem); }
+.hero-button, .btn, .secondary { border-radius: 13px; }
+.hero-button { box-shadow: inset 0 1px 0 #fff, 0 6px 20px #0a211a40; }
+.hero-kicker .kicker-line {
+  background: linear-gradient(90deg, #78ca9a 33%, #fff6dd 33% 66%, #ec8b75 66%);
+}
+.inner-page .study-view > .panel + .panel,
+.inner-page .study-view > .stack + .panel { margin-top: 1rem; }
+
+@media (max-width: 730px) {
+  :root { --forest-photo: url('/art/dolomiti-mobile.webp'); }
+  .topbar { height: calc(57px + env(safe-area-inset-top)); }
+  .crumb > strong, .crumb-divider { display: none; }
+  .topbar .language-switch select { max-width: min(7.2rem, 30vw); }
+  .topbar .focus-launch { width: 40px; min-height: 40px; padding: 0; }
+  .topbar .focus-launch > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .bottom-study-nav {
+    inset: auto max(10px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    padding: .25rem;
+    border: 1px solid var(--glass-edge);
+    border-radius: 20px;
+  }
+  .hero-shade { background: linear-gradient(90deg,#0b241bea,#102d248e 70%,#15382942); }
+}
+@media (max-width: 375px) {
+  .crumb, .top-actions { gap: 4px; }
+  .topbar .language-switch select { max-width: 5.4rem; }
+}
+@keyframes study-arrival {
+  from { opacity: .55; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-view { animation: study-arrival 240ms cubic-bezier(.2,.65,.3,1) both; }
+  :is(.hero-button, .practice-tile, .nav-group a, .bottom-study-nav a) {
+    transition: background-color 160ms ease, box-shadow 180ms ease, transform 180ms ease, color 160ms ease;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.hero-button, .practice-tile):hover { transform: translateY(-2px); }
+}
+@media (forced-colors: active) {
+  .workspace::before, .hero-photo, .hero-shade { display: none; }
+}

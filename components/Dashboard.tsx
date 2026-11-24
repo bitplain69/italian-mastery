@@ -30,13 +30,13 @@ export default function Dashboard({records,save,now,lessonTitle,day}:Props){
       <p>Ready for a little Italian? Here’s your study plan for today.</p></header>
     <div className="dash-columns"><div className="dash-main">
       <section className="lesson-hero">
-        <div className="hero-photo" role="img" aria-label="Colorful houses above the sea in Manarola, Italy"/>
+        <div className="hero-photo" aria-hidden="true"/>
         <div className="hero-shade"/>
         <div className="hero-content"><span className="hero-kicker"><span className="kicker-line"/> YOUR LEARNING PATH</span>
           <div className="hero-meta">Day {String(day).padStart(2,'0')} <i/> {day<=15?'A1 foundations':day<=30?'A2 foundations':day<=45?'A2 consolidation':'Toward B1'}</div>
           <h2>{day===1?'Your first Italian conversation':lessonTitle}</h2>
           <a href="#path" className="hero-button"><BookOpen size={17}/>{lessons.size?'Continue learning':'Start lesson'}</a>
-        </div><span className="photo-credit"><MapPin size={13}/> Manarola, Italia</span>
+        </div><span className="photo-credit" lang="it"><MapPin size={13}/> Ispirato alle Dolomiti</span>
       </section>
       <div className="quick-study row">
         <a href="#tutor?voice=1" className="btn"><AudioLines size={19}/> Talk to the Italian tutor</a>
