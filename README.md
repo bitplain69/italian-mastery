@@ -1,6 +1,6 @@
 # Italian Mastery AI
 
-A mobile-friendly Italian study app with English and Bangla explanations. The daily course starts with A1 foundations and works toward B1 skills. The placement test includes a Pre-A1 starting option.
+A mobile-friendly Italian study app with English explanations. The daily course starts with A1 foundations and works toward B1 skills. The placement test includes a Pre-A1 starting option.
 
 ## Open it on your Windows laptop
 
