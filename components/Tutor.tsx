@@ -43,7 +43,8 @@ export default function Tutor({records,save}:PageProps){
   const [voiceAvailable,setVoiceAvailable]=useState(false);
   const [showVoice,setShowVoice]=useState(()=>typeof window!=="undefined"&&window.location.hash==="#tutor?voice=1");
   const [engine,setEngine]=useState<'built-in'|'ai'>('ai');
-  const [aiAvailability,setAiAvailability]=useState<'checking'|'ready'|'unconfigured'|'restricted'|'unavailable'>('checking');
+  const [aiAvailability,setAiAvailability]=useState<'checking'|'ready'|'unconfigured'|'restricted'|'signed-out'|'unavailable'>('checking');
+  const [connectionCheck,setConnectionCheck]=useState(0);
   const [mode,setMode]=useState<TutorMode>(()=>curriculumPractice(records)?.mode??'Explain');
   const [input,setInput]=useState(()=>curriculumPractice(records)?.prompt??'');
   const [busy,setBusy]=useState(false);
@@ -64,23 +65,48 @@ export default function Tutor({records,save}:PageProps){
   const courseSeen=records.filter(e=>e.kind==='lesson'||e.kind==='course-round').slice(-1)[0];
   const courseLesson=courseSeen?lessons[Number(courseSeen.key)-1]:undefined;
   useEffect(()=>{
-    let active=true;
-    appRequest('/api/tutor').then(response=>{
-      if(!active)return;
+    const controller=new AbortController();
+    setAiAvailability('checking');
+    appRequest('/api/tutor',undefined,controller.signal).then(response=>{
+      if(controller.signal.aborted)return;
       if(response.state==='ready'&&typeof response.provider==='string'){
         setProvider(response.provider);
         setVoiceAvailable(response.voice===true);
         setAiAvailability('ready');
-      } else setAiAvailability(response.state==='restricted'?'restricted':'unconfigured');
-    }).catch(()=>{if(active)setAiAvailability('unavailable');});
-    return ()=>{active=false;};
-  },[]);
+      } else {
+        setProvider('');
+        setVoiceAvailable(false);
+        setAiAvailability(response.state==='restricted'?'restricted':'unconfigured');
+      }
+    }).catch(error=>{
+      if(controller.signal.aborted)return;
+      const status=error&&typeof error==='object'&&'status' in error?error.status:0;
+      setAiAvailability(status===401?'signed-out':'unavailable');
+    });
+    return ()=>controller.abort();
+  },[connectionCheck]);
   function log(prompt:string,result:BuiltReply,source:string){
     save('tutor',mode,{prompt,reply:result,source,thread});
   }
   async function send(){
     const prompt=input.trim();
-    if(lock.current||!prompt||(engine==='ai'&&(aiAvailability!=='ready'||!share)))return;
+    if(lock.current||!prompt)return;
+    if(engine==='ai'&&aiAvailability!=='ready'){
+      setStatus(aiAvailability==='checking'
+        ?label('Checking AI availability. Try again shortly.','এআই সংযোগ যাচাই হচ্ছে। একটু পরে আবার চেষ্টা করো।','Verifica della disponibilità IA in corso. Riprova fra poco.')
+        :aiAvailability==='signed-out'
+          ?label('Sign in under Settings → Account & sync, then check the AI connection again.','সেটিংসে গিয়ে লগইন করো, তারপর এআই সংযোগ আবার যাচাই করো।','Accedi da Impostazioni → Account e sincronizzazione, poi ricontrolla la connessione IA.')
+          :aiAvailability==='restricted'
+            ?label('Your account is not enabled for the AI tutor. Check the allowed email in the site configuration.','এই অ্যাকাউন্টে এআই ব্যবহারের অনুমতি নেই। সাইটের অনুমোদিত ইমেইল যাচাই করো।','Questo account non è abilitato per il tutor IA. Controlla l’indirizzo autorizzato.')
+            :aiAvailability==='unconfigured'
+              ?label('Cloudflare AI is not configured for this deployment. The website owner must check the Production environment variables in Vercel.','এই সাইটে ক্লাউডফ্লেয়ার এআই চালু নেই। ভার্সেলের Production পরিবেশ সেটিংস যাচাই করতে হবে।','Cloudflare IA non è configurato per questa distribuzione. Verifica le variabili Production in Vercel.')
+              :label('Could not reach the AI service. Check your connection and choose Check AI connection.','এআই সংযোগ পাওয়া যায়নি। ইন্টারনেট যাচাই করে সংযোগ আবার পরীক্ষা করো।','Impossibile raggiungere il servizio IA. Controlla la connessione e riprova.'));
+      return;
+    }
+    if(engine==='ai'&&!share){
+      setStatus(label('To send your question to Cloudflare AI, first tick the data-sharing checkbox below.','প্রশ্ন পাঠানোর আগে নিচের ডেটা শেয়ার করার চেকবক্সে টিক দাও।','Per inviare la domanda a Cloudflare IA, seleziona prima la casella di consenso qui sotto.'));
+      return;
+    }
     setStatus('');
     if(engine==='built-in'){
       const result=tutorAnswer(prompt,mode,language,built);
@@ -151,9 +177,15 @@ export default function Tutor({records,save}:PageProps){
         ?label('Connecting to the AI tutor…','এআই শিক্ষক সংযোগ করা হচ্ছে…','Connessione al tutor IA…')
         :aiAvailability==='restricted'
           ?label('This account is not enabled for AI tutoring. Sign in with an authorized account.','এই অ্যাকাউন্টে এআই শিক্ষকের অনুমতি নেই। অনুমোদিত অ্যাকাউন্টে লগইন করো।','Questo account non è abilitato per il tutor IA.')
+          :aiAvailability==='signed-out'
+            ?label('Sign in through Settings → Account & sync to use real AI.','এআই ব্যবহার করতে সেটিংসে গিয়ে লগইন করো।','Accedi da Impostazioni → Account e sincronizzazione per utilizzare l’IA.')
           :aiAvailability==='unconfigured'
             ?label('AI tutoring is not configured on this website. The site owner must enable the Cloudflare AI provider and account access.','এই ওয়েবসাইটে এআই শিক্ষক সেটআপ করা নেই। ক্লাউডফ্লেয়ার এআই সংযোগ করতে হবে।','Il tutor IA non è configurato su questo sito.')
             :label('Could not check the AI connection. Reload the app or try again later.','এআই সংযোগ যাচাই করা যায়নি। অ্যাপ রিলোড করো বা পরে চেষ্টা করো।','Impossibile verificare la connessione IA. Riprova più tardi.')}</p>}
+      {engine==='ai'&&aiAvailability!=='ready'&&aiAvailability!=='checking'&&<div className="row">
+        <button className="secondary" type="button" onClick={()=>{setStatus('');setConnectionCheck(n=>n+1);}}>{label('Check AI connection again','এআই সংযোগ আবার পরীক্ষা করো','Ricontrolla la connessione IA')}</button>
+        <a className="secondary" href="#settings">{label('Account settings','অ্যাকাউন্ট সেটিংস','Impostazioni account')}</a>
+      </div>}
       <div className="tutor-messages stack" aria-live="polite">
         {!visible.length&&<p>{label('Ask about an Italian word, a lesson, or a grammar rule. Try “Test me on essere” to practise.',
           'ইতালীয় শব্দ, পাঠ বা ব্যাকরণের নিয়ম নিয়ে প্রশ্ন করো। অনুশীলনের জন্য “Test me on essere” চেষ্টা করো।',
@@ -184,10 +216,10 @@ export default function Tutor({records,save}:PageProps){
           <label><input type="checkbox" checked={shareContext} onChange={e=>setShareContext(e.target.checked)}/> {label('Also share recent lesson and mistakes','সাম্প্রতিক পাঠ ও ভুলগুলোও পাঠাও','Condividi anche lezione recente ed errori')}</label>
         </div>}
         <div className="row">
-          <button type="submit" className="btn" disabled={busy||!input.trim()||(engine==='ai'&&(aiAvailability!=='ready'||!share))}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
+          <button type="submit" className="btn" disabled={busy||!input.trim()}><Send size={16}/>{busy?'Waiting…':label('Ask tutor','শিক্ষককে জিজ্ঞেস করো','Chiedi al tutor')}</button>
           <button type="button" className="secondary" disabled={busy} onClick={()=>setInput(examples[mode])}>{label('Use example question','উদাহরণ প্রশ্ন নাও','Usa una domanda di esempio')}</button>
         </div>
-        {status&&<p role="status">{status}</p>}
+        {status&&<p role="alert">{status}</p>}
       </form>
       </>}
     </section>
